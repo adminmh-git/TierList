@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.10.0
+
+- New list **"Arcane Leveling 12-40"** for Mages: gear from level 12 to 40 that makes leveling fast without costing much. Most of it you make yourself with Tailoring and Enchanting: WoW Forever's Pearly cloth (+Arcane damage, patterns from Jim'bek at the Durotar Supply and Logistics camp in the Barrens), then the Golden cloth from level 30, and the Glimmering Staff (Enchanting, formula from Beneris in the same camp). Bought on the Auction House: wands, a few greens and the Windweaver Staff (+51 Arcane damage at level 32, usually only a few gold).
+- In this list the tiers are **leveling stages**, not quality: C from level 12, B from 20, A from 25, S from 30. Every item note says the level, where to get it and what the materials cost (Horde Auction House, 28 November 2026).
+- The slot headers show an enchant for each slot: the best one to buy from an enchanter, such as Bracer - Greater Spellpower (+16 spell power) or Boots - Speed (8% run speed), and a cheaper one you can do yourself, such as Bracer - Lesser Intellect. In WoW Forever, enchants have no item level limit, so they also work on leveling gear.
+- A Mage with no list yet gets this list as the active list. There is no guide behind it: these are TierList's own picks, based on GearQuest's level rankings and the item stats.
+
 ## 0.9.9
 
 - New **Stat weights** tab below the window (or `/tl weights`). It shows what every class and spec values on gear: pick a class at the top, then a spec. The guide's stat priority is on the left and GearQuest's weights on the right, so you can compare them.
