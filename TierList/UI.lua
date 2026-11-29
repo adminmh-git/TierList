@@ -689,6 +689,10 @@ local function RowOnEnter(self)
     if detail and detail ~= "" then
         GameTooltip:AddLine(detail, 0.75, 0.75, 0.75, true)
     end
+    -- the guide's note on this item (EP, enchant, ...): only here, item tooltips stay short (0.11.0)
+    if d.e and d.e.note and d.e.note ~= "" then
+        GameTooltip:AddLine(d.e.note, 0.5, 0.75, 1, true)
+    end
     GameTooltip:Show()
 end
 
@@ -959,12 +963,12 @@ function UI:SetItem(r, d)
     else
         r.tierBtn:SetTier(nil, true, false)
     end
-    local state = TL:ItemState(id)
+    local owned = TL:Owned(id)
     local stateText = ""
-    if state == "equipped" then
+    if owned and owned.equipped then
         stateText = GREEN .. "equipped|r"
-    elseif state == "owned" then
-        stateText = YELLOW .. "in bags/bank|r"
+    elseif owned then
+        stateText = YELLOW .. "in " .. TL.OwnedWhere(owned, true) .. "|r"
     elseif d.search and e then
         stateText = GREY .. "in list|r"
     end

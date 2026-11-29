@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.10.0"
+TL.VERSION = "0.11.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 
@@ -110,6 +110,49 @@ function TL:ListName(list, plain)
         return "|c" .. hex .. (list.name or "") .. "|r"
     end
     return plain and (plain .. (list.name or "") .. "|r") or (list.name or "")
+end
+
+-- Class icon as a texture code for text (0.11.0), "" without a class. The client's own coordinates
+-- (CLASS_ICON_TCOORDS), these only if it has none.
+local CLASS_ICON_TEX = "Interface\\GLUES\\CHARACTERCREATE\\UI-CHARACTERCREATE-CLASSES"
+local CLASS_COORDS = {
+    WARRIOR = { 0, 0.25, 0, 0.25 }, MAGE = { 0.25, 0.49609375, 0, 0.25 },
+    ROGUE = { 0.49609375, 0.7421875, 0, 0.25 }, DRUID = { 0.7421875, 0.98828125, 0, 0.25 },
+    HUNTER = { 0, 0.25, 0.25, 0.5 }, SHAMAN = { 0.25, 0.49609375, 0.25, 0.5 },
+    PRIEST = { 0.49609375, 0.7421875, 0.25, 0.5 }, WARLOCK = { 0.7421875, 0.98828125, 0.25, 0.5 },
+    PALADIN = { 0, 0.25, 0.5, 0.75 },
+}
+function TL.ClassIcon(class, size)
+    local c = class and ((type(CLASS_ICON_TCOORDS) == "table" and CLASS_ICON_TCOORDS[class]) or CLASS_COORDS[class])
+    if type(c) ~= "table" or #c < 4 then
+        return ""
+    end
+    size = size or 14
+    local function px(v) return math.floor(v * 256 + 0.5) end
+    return string.format("|T%s:%d:%d:0:0:256:256:%d:%d:%d:%d|t", CLASS_ICON_TEX, size, size, px(c[1]), px(c[2]), px(c[3]), px(c[4]))
+end
+
+-- A list's name without the source in brackets (0.11.0): "Resto Shaman (ConquestCapped pre-raid)" ->
+-- "Resto Shaman". When another of `others` has the same short name the source stays, without
+-- "pre-raid": "Shockadin (Grayston)".
+local function Short(name)
+    local s = TL.Trim((name:gsub("%s*%b()%s*$", "")))
+    return s ~= "" and s or name
+end
+function TL:ShortListName(list, others)
+    local name = list and list.name or ""
+    local short = Short(name)
+    for _, o in ipairs(others or {}) do
+        if o ~= list and Short(o.name or "") == short then
+            local src = name:match("%(([^()]*)%)%s*$")
+            src = src and TL.Trim((src:gsub("%s*pre%-raid", "")))
+            if src and src ~= "" then
+                return short .. " (" .. src .. ")"
+            end
+            return name
+        end
+    end
+    return short
 end
 
 local DEFAULT_SETTINGS = {
@@ -1223,32 +1266,151 @@ function TL:IsEquipped(id)
     return false
 end
 
-local function CountOne(id)
+-- Bags and bank (0.11.0). Bags are read live (kept for a moment, read again after a bag change); the
+-- bank only while it is open, saved per character so it is known everywhere afterwards. The game's
+-- own item count (bags + bank) covers a bank that was not opened since 0.11.0.
+local function ItemCount(id, bank)
     local fn = (C_Item and C_Item.GetItemCount) or GetItemCount
     if not fn then
         return 0
     end
-    local ok, n = pcall(fn, id, true)
-    n = ok and Plain(n) or 0
-    return tonumber(n) or 0
+    local ok, n = pcall(fn, id, bank)
+    return ok and tonumber(Plain(n)) or 0
 end
 
-function TL:OwnedCount(id)
-    local n = CountOne(id)
-    for _, vid in ipairs(self:Variants(id) or {}) do
-        n = n + CountOne(vid)
+local function ContainerSlots(bag)
+    local fn = (C_Container and C_Container.GetContainerNumSlots) or GetContainerNumSlots
+    if not fn then
+        return 0
+    end
+    local ok, n = pcall(fn, bag)
+    return ok and tonumber(Plain(n)) or 0
+end
+
+local function ContainerItem(bag, slot)
+    local fn = (C_Container and C_Container.GetContainerItemID) or GetContainerItemID
+    if not fn then
+        return nil
+    end
+    local ok, id = pcall(fn, bag, slot)
+    return ok and tonumber(Plain(id)) or nil
+end
+
+-- { [itemId] = count } over these containers, plus the number of slots seen
+local function ScanContainers(bags)
+    local items, slots = {}, 0
+    for _, bag in ipairs(bags) do
+        local n = ContainerSlots(bag)
+        slots = slots + n
+        for slot = 1, n do
+            local id = ContainerItem(bag, slot)
+            if id then
+                items[id] = (items[id] or 0) + 1
+            end
+        end
+    end
+    return items, slots
+end
+
+local function BagIds()
+    local out = {}
+    for b = 0, NUM_BAG_SLOTS or 4 do
+        out[#out + 1] = b
+    end
+    return out
+end
+
+local function BankIds()
+    local out = { BANK_CONTAINER or -1 }
+    local first = (NUM_BAG_SLOTS or 4) + 1
+    for b = first, first + (NUM_BANKBAGSLOTS or 6) - 1 do
+        out[#out + 1] = b
+    end
+    return out
+end
+
+function TL:BagItems()
+    local now = GetTime()
+    if not self.bagItems or not self.bagTime or now - self.bagTime > 2 then
+        self.bagItems = ScanContainers(BagIds())
+        self.bagTime = now
+    end
+    return self.bagItems
+end
+
+-- Saves what lies in the bank; only while the bank window is open, and never an empty read.
+function TL:ScanBank()
+    if not (self.bankOpen and self.db and self.charKey) then
+        return false
+    end
+    local items, slots = ScanContainers(BankIds())
+    if slots == 0 then
+        return false
+    end
+    self.db.bank = self.db.bank or {}
+    self.db.bank[self.charKey] = { items = items, seen = time() }
+    return true
+end
+
+function TL:BankItems()
+    local b = self.db and self.db.bank and self.charKey and self.db.bank[self.charKey]
+    return b and b.items
+end
+
+local function CountIn(map, ids)
+    local n = 0
+    if map then
+        for _, id in ipairs(ids) do
+            n = n + (map[id] or 0)
+        end
     end
     return n
 end
 
--- "equipped", "owned" or nil
-function TL:ItemState(id)
-    if self:IsEquipped(id) then
+-- Where this character has the item (faction copies count): { equipped = bool, bags = n, bank = n },
+-- nil when it has none.
+function TL:Owned(id)
+    if not id then
+        return nil
+    end
+    local ids = { id }
+    for _, vid in ipairs(self:Variants(id) or {}) do
+        ids[#ids + 1] = vid
+    end
+    local eq = self:IsEquipped(id)
+    local bags = CountIn(self:BagItems(), ids)
+    local bank = CountIn(self:BankItems(), ids)
+    if bank == 0 then
+        local live = 0
+        for _, vid in ipairs(ids) do
+            live = live + math.max(0, ItemCount(vid, true) - ItemCount(vid, false))
+        end
+        bank = live
+    end
+    if eq or bags > 0 or bank > 0 then
+        return { equipped = eq, bags = bags, bank = bank }
+    end
+end
+
+-- "equipped", "in your bags", "in your bank", "in your bags + bank" (short: without "in your")
+function TL.OwnedWhere(o, short)
+    if not o then
+        return nil
+    end
+    if o.equipped then
         return "equipped"
     end
-    if self:OwnedCount(id) > 0 then
-        return "owned"
+    local where = (o.bags > 0 and o.bank > 0) and "bags + bank" or (o.bags > 0 and "bags") or "bank"
+    return short and where or ("in your " .. where)
+end
+
+-- "equipped", "owned" (bags or bank) or nil
+function TL:ItemState(id)
+    local o = self:Owned(id)
+    if not o then
+        return nil
     end
+    return o.equipped and "equipped" or "owned"
 end
 
 -- Rank of an item in a list as a sortable number (lower = better), unranked = 99.
@@ -1665,9 +1827,34 @@ TL:On("PLAYER_EQUIPMENT_CHANGED", function()
 end)
 
 TL:On("BAG_UPDATE_DELAYED", function()
+    TL.bagItems = nil
+    if TL.bankOpen then
+        TL:ScanBank()
+    end
     if TL.UI and TL.UI.frame and TL.UI.frame:IsShown() then
         TL:Changed()
     end
+end)
+
+-- the bank is only readable while its window is open: read it then, and after every change there
+TL:On("BANKFRAME_OPENED", function()
+    TL.bankOpen = true
+    TL:ScanBank()
+    -- some builds fill the bank bags a moment after the window opens
+    C_Timer.After(1, function()
+        TL.Safe("bank", function()
+            if TL:ScanBank() then
+                TL:Changed()
+            end
+        end)
+    end)
+    TL:Changed()
+end)
+TL:On("PLAYERBANKSLOTS_CHANGED", function()
+    TL:ScanBank()
+end)
+TL:On("BANKFRAME_CLOSED", function()
+    TL.bankOpen = false
 end)
 
 TL:On("GET_ITEM_INFO_RECEIVED", function()

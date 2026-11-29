@@ -10,21 +10,30 @@ local GREY, GREEN = "|cff9d9d9d", "|cff40ff40"
 -- ---------------------------------------------------------------------------
 -- Matching an item against this character's lists
 -- ---------------------------------------------------------------------------
--- Returns the best hit: { list, entry, upgrade, wornId, isActive, offspec }
+-- Returns the best hit: { list, entry, upgrade, wornId, isActive, offspec, owned }
 -- Order: main-spec upgrade, offspec upgrade, main spec, offspec; the active list wins a tie.
+-- An item you already have (equipped, bags or bank, 0.11.0) is never an upgrade: no NEED for a second one.
 function Alerts.Match(id)
     if not id or not TL.db then
         return nil
     end
+    local owned
     local best, bestScore = nil, 0
     for i, list in ipairs(TL:ListsForChar()) do
         local e = TL:Entry(list, id)
         if e then
+            if owned == nil then
+                owned = TL:Owned(id) or false
+            end
             local up, wornId = TL:UpgradeInfo(list, id)
+            if owned then
+                up = false
+            end
             local off = TL:IsOffspec(list)
             local score = (up and 2 or 0) + (off and 1 or 2)
             if score > bestScore then
-                best = { list = list, entry = e, upgrade = up, wornId = wornId, isActive = (i == 1), offspec = off }
+                best = { list = list, entry = e, upgrade = up, wornId = wornId, isActive = (i == 1), offspec = off,
+                    owned = owned or nil }
                 bestScore = score
             end
             if bestScore == 4 then
@@ -41,6 +50,11 @@ local function OffTag(hit)
     return hit.offspec and (OFF .. " (offspec)|r") or ""
 end
 Alerts.OffTag = OffTag
+
+-- class icon + short list name, as in the item tooltip
+local function ListLabel(list)
+    return TL.Tooltip and TL.Tooltip.ListLabel(list, TL:ListsForChar()) or TL:ListName(list)
+end
 
 -- ---------------------------------------------------------------------------
 -- Banner
@@ -138,11 +152,15 @@ function Alerts.ShowBanner(id, hit, context)
     banner.itemId = id
     banner.icon:SetTexture(icon or "Interface\\Icons\\INV_Misc_QuestionMark")
     banner.tier:SetText(TL.TierText(hit.entry.tier))
-    local need = hit.upgrade and not hit.offspec
-    local c = (need and { 1, 0.5, 0 }) or (hit.offspec and { 0.35, 0.65, 1 }) or TL.TIER_RGB[hit.entry.tier] or { 0.6, 0.6, 0.6 }
+    local owned = hit.owned
+    local need = hit.upgrade and not hit.offspec and not owned
+    local c = (need and { 1, 0.5, 0 }) or (owned and { 0.25, 1, 0.25 }) or (hit.offspec and { 0.35, 0.65, 1 })
+        or TL.TIER_RGB[hit.entry.tier] or { 0.6, 0.6, 0.6 }
     banner.stripe:SetColorTexture(c[1], c[2], c[3], 1)
     if need then
         banner.title:SetText("|cffff8000NEED!|r  " .. context)
+    elseif owned then
+        banner.title:SetText(GREEN .. "You have it|r  " .. context)
     elseif hit.offspec then
         banner.title:SetText(OFF .. "Offspec - Greed|r  " .. context)
     else
@@ -151,14 +169,14 @@ function Alerts.ShowBanner(id, hit, context)
     banner.line:SetText(TL:ColoredName(id) .. GREY .. "  " .. (slot and slot.label or "") .. " #" .. (place or "?") .. "|r")
     local worn = hit.wornId and TL:Entry(hit.list, hit.wornId)
     local wornText
-    if TL:IsEquipped(id) then
-        wornText = "already equipped"
+    if owned then
+        wornText = "already " .. TL.OwnedWhere(owned)
     elseif hit.upgrade then
         wornText = GREEN .. "upgrade|r over " .. (hit.wornId and (TL:ColoredName(hit.wornId) .. " " .. (worn and TL.TierText(worn.tier) or GREY .. "unranked|r")) or "an empty slot")
     else
         wornText = "not an upgrade, you wear " .. (hit.wornId and (TL:ColoredName(hit.wornId) .. " " .. (worn and TL.TierText(worn.tier) or "")) or "?")
     end
-    banner.sub:SetText(TL:ListName(hit.list) .. OffTag(hit) .. GREY .. " - |r" .. wornText)
+    banner.sub:SetText(ListLabel(hit.list) .. GREY .. " - |r" .. wornText)
     banner.left = 9
     banner:SetAlpha(1)
     banner:Show()
@@ -198,10 +216,11 @@ TL:On("START_LOOT_ROLL", function(rollID)
         return
     end
     Alerts.ShowBanner(id, hit, "roll")
-    local lead = (hit.upgrade and not hit.offspec and "|cffff8000NEED|r on ") or
+    local lead = (hit.owned and (GREEN .. "you have it|r (" .. TL.OwnedWhere(hit.owned, true) .. "): ")) or
+        (hit.upgrade and not hit.offspec and "|cffff8000NEED|r on ") or
         (hit.offspec and (OFF .. "GREED|r (offspec) on ")) or "on your list: "
     ChatLine(lead .. TL:ItemLink(id) .. " - " .. TL.TierText(hit.entry.tier) .. " in " .. TL:ListName(hit.list) ..
-        (hit.upgrade and "" or " (not an upgrade)"))
+        ((hit.upgrade or hit.owned) and "" or " (not an upgrade)"))
 end)
 
 -- ---------------------------------------------------------------------------
@@ -351,7 +370,8 @@ function Alerts.ShowInstancePopup(instanceName, hits)
         local d = TL.ItemDB[h.id]
         local who = d and d[7]
         local rate = d and d[8]
-        local state = TL:ItemState(h.id) == "owned" and (GREEN .. " (have it)|r") or ""
+        local o = TL:Owned(h.id)
+        local state = o and (GREEN .. " (have it: " .. TL.OwnedWhere(o, true) .. ")|r") or ""
         local off = h.offspec and (OFF .. "  offspec:|r " .. TL:ListName(h.list, OFF)) or ""
         b.text:SetText(TL.TierText(h.entry.tier) .. " " .. TL:ColoredName(h.id) .. state .. GREY .. "  " ..
             (who or "") .. (rate and string.format(" %.0f%%", rate) or "") .. "|r" .. off)

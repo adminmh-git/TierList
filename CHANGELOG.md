@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0
+
+- **"You have it"**: TierList now knows which list items you already own, whether you wear them, carry them in your bags or keep them in the bank. The item tooltip says so ("You have it - in your bank"), and the loot banner no longer says **NEED** for an item you already have. It says "You have it" instead, without the sound, so you do not roll twice for the same piece. The chat line, the dungeon pop-up and the minimap button tooltip mark these items too.
+- The bank can only be read while it is open. Open your bank once on every character after updating; from then on TierList remembers what lies there, even far away from the bank.
+- **Shorter item tooltips.** Each list you use gets one line: the class icon and the list name without the guide in brackets ("Resto Shaman" instead of "TierList Resto Shaman (ConquestCapped pre-raid)"), with the tier and place on the right. The "(offspec)" tag and the guide's notes are gone from the item tooltip. Below that: one line whether you have the item or whether it is an upgrade, and where it comes from. For items you can trade, the Auction House price is on the same line.
+- If two of your lists have the same short name, the guide stays in the name, for example "Shockadin (Grayston)".
+- The guide's note on an item (EP, enchant, tips) now shows when you hover the item in the TierList window.
+- In the window, an item you own says "in bags", "in bank" or "in bags + bank" instead of "in bags/bank".
+
 ## 0.10.0
 
 - New list **"Arcane Leveling 12-40"** for Mages: gear from level 12 to 40 that makes leveling fast without costing much. Most of it you make yourself with Tailoring and Enchanting: WoW Forever's Pearly cloth (+Arcane damage, patterns from Jim'bek at the Durotar Supply and Logistics camp in the Barrens), then the Golden cloth from level 30, and the Glimmering Staff (Enchanting, formula from Beneris in the same camp). Bought on the Auction House: wands, a few greens and the Windweaver Staff (+51 Arcane damage at level 32, usually only a few gold).

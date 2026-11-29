@@ -61,7 +61,9 @@ function Button.FillTooltip(tt)
         for i = 1, math.min(#hits, MAX_DROP_LINES) do
             local h = hits[i]
             local d = TL.ItemDB[h.id]
-            tt:AddDoubleLine(TL.TierText(h.e.tier) .. " " .. TL:ColoredName(h.id), GREY .. ((d and d[7]) or "") .. "|r")
+            local o = TL:Owned(h.id)
+            tt:AddDoubleLine(TL.TierText(h.e.tier) .. " " .. TL:ColoredName(h.id) ..
+                (o and ("|cff40ff40 (have it)|r") or ""), GREY .. ((d and d[7]) or "") .. "|r")
         end
         if #hits > MAX_DROP_LINES then
             tt:AddLine(GREY .. "... and " .. (#hits - MAX_DROP_LINES) .. " more|r")
