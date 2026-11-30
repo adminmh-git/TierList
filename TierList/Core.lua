@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.11.0"
+TL.VERSION = "0.12.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 
@@ -714,11 +714,33 @@ function TL:SpecSeedReady(seed)
     return cur ~= nil and self.Spec.TreeOf(seed.spec) == cur
 end
 
--- seed ids of the lists EnsureActive must not hand out on its own (see SpecSeedReady)
+-- The character's level: the one PLAYER_LEVEL_UP passed (UnitLevel can still say the old one then), else
+-- UnitLevel; nil when unknown.
+function TL:PlayerLevel()
+    if self.levelNow then
+        return self.levelNow
+    end
+    local ok, l = pcall(UnitLevel, "player")
+    l = ok and tonumber(Plain(l)) or nil
+    return l and l > 0 and l or nil
+end
+
+-- Leveling lists (0.12.0) carry minLevel / maxLevel: they become a character's active list only inside that
+-- range ("Arcane Leveling 12-40" up to 26, "Arcane Leveling 27-45" from 27). Unknown level = not ready.
+function TL:SeedLevelReady(seed)
+    if not (seed.minLevel or seed.maxLevel) then
+        return true
+    end
+    local l = self:PlayerLevel()
+    return l ~= nil and (not seed.minLevel or l >= seed.minLevel) and (not seed.maxLevel or l <= seed.maxLevel)
+end
+
+-- seed ids of the lists EnsureActive must not hand out on its own (see SpecSeedReady; since 0.12.0 also
+-- leveling lists outside the character's level range)
 function TL:SpecSeedIds()
     local ids = {}
     for _, seed in ipairs(self.Seeds or {}) do
-        if seed.id and seed.activate == "spec" then
+        if seed.id and (seed.activate == "spec" or not self:SeedLevelReady(seed)) then
             ids[seed.id] = true
         end
     end
@@ -766,7 +788,8 @@ function TL:ApplySeeds()
         -- uses an older seed list (or none); switching back later is respected
         local done = seed.id and self.db.seedsDone[seed.id]
         local list = done and self:GetList(done.list)
-        if list and (seed.activate or seed.assign) and seed.class == self.playerClass and self:SpecSeedReady(seed) then
+        if list and (seed.activate or seed.assign) and seed.class == self.playerClass and self:SpecSeedReady(seed)
+            and self:SeedLevelReady(seed) then
             done.chars = done.chars or {}
             if not done.chars[self.charKey] then
                 done.chars[self.charKey] = true
@@ -780,6 +803,14 @@ function TL:ApplySeeds()
                     list.chars[self.charKey] = true
                     self.db.active[self.charKey] = list.id
                     TL.Print("active list is now \"" .. TL:ListName(list) .. "\"" .. (cur and (" (was \"" .. TL:ListName(cur) .. "\", still there)") or "") .. ".")
+                elseif seed.replaces and cur.seedId == seed.replaces then
+                    -- 0.12.0: the next leveling list takes over from the one it follows (shown list only;
+                    -- a list the player picked by hand stays). The old one no longer counts for the character.
+                    cur.chars[self.charKey] = nil
+                    list.chars[self.charKey] = true
+                    self.db.active[self.charKey] = list.id
+                    TL.Print("active list is now \"" .. TL:ListName(list) .. "\" (level " .. tostring(self:PlayerLevel()) ..
+                        "); \"" .. TL:ListName(cur) .. "\" no longer counts for this character - tick it in the List menu to use it again.")
                 end
             end
         end
@@ -1752,6 +1783,16 @@ TL:On("PLAYER_LOGIN", function()
     end
     if TL.UI and TL.UI.HookLinks then
         TL.Safe("link-hook", TL.UI.HookLinks)
+    end
+end)
+
+-- 0.12.0: a leveling list with minLevel takes over on the level-up itself, no /reload needed
+TL:On("PLAYER_LEVEL_UP", function(level)
+    TL.levelNow = tonumber(Plain(level))
+    if TL.db and TL.charKey then
+        TL:ApplySeeds()
+        TL:EnsureActive()
+        TL:Changed()
     end
 end)
 

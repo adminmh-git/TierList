@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.12.0
+
+- New list **"Arcane Leveling 27-45"** for Mages, the follow-up to "Arcane Leveling 12-40". Here too the tiers are **leveling stages**: C from level 27, B from 30, A from 35, S from 40. Most of its 26 items are crafted or cheap on the Auction House:
+  - Tailoring: WoW Forever's Arcane cloth after the Pearly set: Golden Slippers (30), Golden Handwraps (35), Golden Cord (40), Nethershine Shoulders (42) and Nethershine Cuffs (45), plus the Red Mageweave Headband (43, +19 spell damage and +20 Intellect).
+  - Enchanting: the Radiant Staff (45), formula from Beneris.
+  - Auction House: Windweaver Staff (32), Robe of the Magi (35), Star Belt and wands.
+  - Horde quests: the Sacrificial Sword with the Celestial Orb, Jarkal's Enhancing Necklace and Bloodmaster's Ring.
+  Every item note gives the level, where the item comes from, the Merchant's Favor and reputation a pattern needs, and what the materials cost (Horde Auction House, 30 November 2026).
+- The enchants in the slot headers suit an enchanter with skill 225: you can do Chest - Greater Intellect (+6), Bracer - Intellect (+5) and Boots - Minor Speed yourself. The best picks are still Bracer - Greater Spellpower and Boots - Speed.
+- **The leveling lists follow your level.** If your Mage still shows "Arcane Leveling 12-40", the new list becomes the active list at level 27, on the level-up itself, without /reload. The old list then no longer counts for that character in tooltips and loot banners. It stays in the **List** menu, where you can tick it again. If you show the old list again by hand, TierList leaves it that way. A new Mage of level 27 or higher gets the new list straight away.
+
 ## 0.11.0
 
 - **"You have it"**: TierList now knows which list items you already own, whether you wear them, carry them in your bags or keep them in the bank. The item tooltip says so ("You have it - in your bank"), and the loot banner no longer says **NEED** for an item you already have. It says "You have it" instead, without the sound, so you do not roll twice for the same piece. The chat line, the dungeon pop-up and the minimap button tooltip mark these items too.

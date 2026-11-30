@@ -56,8 +56,9 @@ A character with no list yet gets one ready-made list of its class (a Shaman get
 | Elemental (ConquestCapped pre-raid) | Shaman, Elemental | ConquestCapped "WoW Forever Elemental Shaman Pre-Raid BiS" by Kir |
 | Resto Shaman (ConquestCapped pre-raid) | Shaman, Restoration | ConquestCapped "WoW Forever Restoration Shaman Pre-Raid BiS" by Kir |
 | Arcane Leveling 12-40 | Mage, Arcane | TierList's own leveling picks (crafted Pearly and Golden cloth, Glimmering Staff, cheap Auction House items) |
+| Arcane Leveling 27-45 | Mage, Arcane | TierList's own leveling picks (crafted Golden and Nethershine cloth, Radiant Staff, cheap Auction House items, Horde quests) |
 
-Tiers follow each guide's own ranking. The item notes in tooltips quote the guide. In "Arcane Leveling 12-40" the tiers are leveling stages instead: C from level 12, B from 20, A from 25, S from 30.
+Tiers follow each guide's own ranking. The item notes in tooltips quote the guide. In the "Arcane Leveling" lists the tiers are leveling stages instead: C from level 12, B from 20, A from 25, S from 30 in "12-40"; C from 27, B from 30, A from 35, S from 40 in "27-45". A Mage switches to the 27-45 list at level 27.
 
 ## Credits
 
