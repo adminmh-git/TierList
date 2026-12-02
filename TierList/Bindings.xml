@@ -2,4 +2,7 @@
     <Binding name="TIERLIST_TOGGLE" header="TIERLIST">
         TierList_Toggle()
     </Binding>
+    <Binding name="TIERLIST_OVERVIEW">
+        TierList_ToggleOverview()
+    </Binding>
 </Bindings>

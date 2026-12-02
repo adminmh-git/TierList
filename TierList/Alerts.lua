@@ -5,7 +5,7 @@ local Alerts = {}
 TL.Alerts = Alerts
 
 local Plain = TL.Plain
-local GREY, GREEN = "|cff9d9d9d", "|cff40ff40"
+local GREY, GREEN, YELLOW = "|cff9d9d9d", "|cff40ff40", "|cffffd100"
 
 -- ---------------------------------------------------------------------------
 -- Matching an item against this character's lists
@@ -283,14 +283,38 @@ TL:On("CHAT_MSG_LOOT", function(msg)
 end)
 
 -- ---------------------------------------------------------------------------
--- Dungeon / raid pop-up
+-- Dungeon / raid pop-up, and the overview (0.14.0)
 -- ---------------------------------------------------------------------------
+-- Entering a dungeon or raid shows the list items that drop there; that pop-up fades after 25 s unless the
+-- mouse is on it. The OVERVIEW is the same panel switched on by hand: the Overview button in the window's
+-- title bar, a middle-click on the minimap button, a key binding, /tl overview, or Pin on the pop-up. It stays
+-- (no fading) until it is switched off, also after /reload and logout, and shows
+--   - inside a dungeon / raid: the list items that drop there (as the pop-up),
+--   - everywhere else: the next upgrades of the character's list for its level (best item per slot that is
+--     not worn yet, usable now), then the ones that come within the next few levels.
+-- Hovering a row shows the item tooltip, as in the pop-up.
+local MAX_LINES = 24
+local SOON_LEVELS = 5
 local popup
+local Overview = {}
+Alerts.Overview = Overview
+
+local function SetPinned(f, on)
+    f.pinned = on and true or false
+    if f.pin then
+        f.pin:SetText(on and "Unpin" or "Pin")
+    end
+    if on then
+        f:SetAlpha(1)
+    end
+end
+
 local function CreatePopup()
     local f = CreateFrame("Frame", "TierListInstancePopup", UIParent, "BackdropTemplate")
-    f:SetSize(380, 60)
+    f:SetSize(420, 60)
     f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -220, -200)
     f:SetFrameStrata("HIGH")
+    f:SetClampedToScreen(true)
     TL.Skin.Apply("Panel", f)
     f:EnableMouse(true)
     f:SetMovable(true)
@@ -303,14 +327,43 @@ local function CreatePopup()
     end)
     f.title = f:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     f.title:SetPoint("TOPLEFT", 12, -10)
-    f.title:SetPoint("RIGHT", -30, 0)
+    f.title:SetPoint("RIGHT", -88, 0)
     f.title:SetJustifyH("LEFT")
+    f.title:SetWordWrap(false)
     TL.Skin.Apply("Font", f.title)
     f.close = CreateFrame("Button", nil, f, "UIPanelCloseButton")
     f.close:SetPoint("TOPRIGHT", 2, 2)
     TL.Skin.Apply("CloseButton", f.close)
+    f.close:SetScript("OnClick", function()
+        if f.pinned then
+            Overview.Set(false)
+        else
+            f:Hide()
+        end
+    end)
+    -- Pin: keep this panel open (the overview), Unpin: switch the overview off
+    f.pin = CreateFrame("Button", nil, f, "UIPanelButtonTemplate")
+    f.pin:SetSize(54, 18)
+    f.pin:SetPoint("TOPRIGHT", -30, -7)
+    f.pin:SetText("Pin")
+    TL.Skin.Apply("Button", f.pin)
+    f.pin:SetScript("OnClick", function()
+        Overview.Set(not f.pinned)
+    end)
+    f.pin:SetScript("OnEnter", function(self)
+        GameTooltip:SetOwner(self, "ANCHOR_TOP")
+        GameTooltip:AddLine(f.pinned and "Unpin" or "Pin", 1, 1, 1)
+        GameTooltip:AddLine(f.pinned and "Close the overview. It comes back with the Overview button, a middle-click on " ..
+            "the minimap button or /tl overview." or "Keep this open: the overview stays until you switch it off - " ..
+            "drops of the dungeon you are in, elsewhere your next upgrades.", nil, nil, nil, true)
+        GameTooltip:Show()
+    end)
+    f.pin:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.lines = {}
     f:SetScript("OnUpdate", function(self, elapsed)
+        if self.pinned then
+            return
+        end
         if self:IsMouseOver() then
             self.left = math.max(self.left or 0, 3)
             self:SetAlpha(1)
@@ -327,6 +380,16 @@ local function CreatePopup()
     return f
 end
 
+local function GetPopup()
+    popup = popup or CreatePopup()
+    local pos = TL.db.window.popup
+    if pos then
+        popup:ClearAllPoints()
+        popup:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
+    end
+    return popup
+end
+
 local function PopupLine(f, i)
     local b = f.lines[i]
     if b then
@@ -337,6 +400,7 @@ local function PopupLine(f, i)
     b.text = b:CreateFontString(nil, "OVERLAY", "GameFontHighlightSmall")
     b.text:SetAllPoints()
     b.text:SetJustifyH("LEFT")
+    b.text:SetWordWrap(false)
     TL.Skin.Apply("Font", b.text)
     TL.Skin.Apply("Highlight", b, 0.06)
     b:SetScript("OnEnter", function(self)
@@ -351,58 +415,68 @@ local function PopupLine(f, i)
     return b
 end
 
-function Alerts.ShowInstancePopup(instanceName, hits)
-    popup = popup or CreatePopup()
-    local pos = TL.db.window.popup
-    if pos then
-        popup:ClearAllPoints()
-        popup:SetPoint(pos[1], UIParent, pos[2], pos[3], pos[4])
-    end
-    popup.title:SetText("|cff33ff99TierList|r - " .. #hits .. " of your items drop in " .. instanceName)
-    local shown = math.min(#hits, 12)
+-- rows = { { text = "...", id = itemId or nil }, ... }
+local function Render(f, title, rows)
+    f.title:SetText(title)
+    local shown = math.min(#rows, MAX_LINES)
     for i = 1, shown do
-        local h = hits[i]
-        local b = PopupLine(popup, i)
+        local b = PopupLine(f, i)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", popup, "TOPLEFT", 14, -28 - (i - 1) * 18)
-        b:SetPoint("RIGHT", popup, "RIGHT", -12, 0)
-        b.itemId = h.id
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -30 - (i - 1) * 18)
+        b:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+        if i == shown and #rows > MAX_LINES then
+            b.itemId = nil
+            b.text:SetText(GREY .. "... and " .. (#rows - MAX_LINES + 1) .. " more - the whole list: /tl|r")
+        else
+            b.itemId = rows[i].id
+            b.text:SetText(rows[i].text)
+        end
+        b:Show()
+    end
+    for i = shown + 1, #f.lines do
+        f.lines[i]:Hide()
+    end
+    f:SetHeight(42 + shown * 18)
+end
+
+local function InstanceRows(hits)
+    local rows = {}
+    for _, h in ipairs(hits) do
         local d = TL.ItemDB[h.id]
         local who = d and d[7]
         local rate = d and d[8]
         local o = TL:Owned(h.id)
         local state = o and (GREEN .. " (have it: " .. TL.OwnedWhere(o, true) .. ")|r") or ""
         local off = h.offspec and (OFF .. "  offspec:|r " .. TL:ListName(h.list, OFF)) or ""
-        b.text:SetText(TL.TierText(h.entry.tier) .. " " .. TL:ColoredName(h.id) .. state .. GREY .. "  " ..
-            (who or "") .. (rate and string.format(" %.0f%%", rate) or "") .. "|r" .. off)
-        b:Show()
+        rows[#rows + 1] = { id = h.id, text = TL.TierText(h.entry.tier) .. " " .. TL:ColoredName(h.id) .. state .. GREY ..
+            "  " .. (who or "") .. (rate and string.format(" %.0f%%", rate) or "") .. "|r" .. off }
     end
-    for i = shown + 1, #popup.lines do
-        popup.lines[i]:Hide()
-    end
-    popup:SetHeight(40 + shown * 18)
-    popup.left = 25
-    popup:SetAlpha(1)
-    popup:Show()
+    return rows
 end
 
-local lastInstance
-local function CheckInstance()
-    if not TL.db or not TL.db.settings.popup then
-        return
-    end
-    local inInstance = Plain(IsInInstance())
-    if not inInstance then
-        lastInstance = nil
-        return
+function Alerts.ShowInstancePopup(instanceName, hits)
+    local f = GetPopup()
+    Render(f, "|cff33ff99TierList|r - " .. #hits .. " of your items drop in " .. instanceName, InstanceRows(hits))
+    f.left = 25
+    f:SetAlpha(1)
+    f:Show()
+end
+
+-- The instance the character is in (canonical name as in the item data), or nil.
+local function CurrentInstance()
+    if not Plain(IsInInstance()) then
+        return nil
     end
     local name = Plain((GetInstanceInfo()))
-    if not name or name == lastInstance then
-        return
+    if not name then
+        return nil
     end
-    lastInstance = name
-    local canon = (TL.InstanceAlias and TL.InstanceAlias[name:lower()]) or name
-    -- one row per item; a main-spec list beats an offspec one, then the first (active) list
+    return (TL.InstanceAlias and TL.InstanceAlias[name:lower()]) or name
+end
+
+-- The list items of this character that drop in an instance: one row per item; a main-spec list beats an
+-- offspec one, then the first (active) list. Main spec first, then by tier.
+local function InstanceHits(canon)
     local hits, seen = {}, {}
     for _, list in ipairs(TL:ListsForChar()) do
         local off = TL:IsOffspec(list)
@@ -418,10 +492,6 @@ local function CheckInstance()
             end
         end
     end
-    if #hits == 0 then
-        return
-    end
-    -- main spec first, then by tier
     table.sort(hits, function(a, b)
         if a.offspec ~= b.offspec then
             return not a.offspec
@@ -432,6 +502,162 @@ local function CheckInstance()
         end
         return a.id < b.id
     end)
+    return hits
+end
+Alerts.InstanceHits = InstanceHits
+
+-- Next upgrades of a list for a level: per slot the best item that is not worn and usable now (two for rings /
+-- trinkets), and the best one that becomes usable within SOON_LEVELS levels if it beats that. A worn item
+-- ends the slot: everything ranked below it is no upgrade.
+function Overview.Upgrades(list, level)
+    local now, soon = {}, {}
+    for _, slot in ipairs(TL.SLOTS) do
+        if #slot.inv > 0 then
+            local want, got, nextUp = #slot.inv, 0, nil
+            for _, row in ipairs(TL:SlotItems(list, slot.key)) do
+                local id = row.id
+                if TL:IsEquipped(id) then
+                    got = got + 1
+                else
+                    local d = TL.ItemDB and TL.ItemDB[id]
+                    local req = d and d[3] or 1
+                    if req <= level then
+                        now[#now + 1] = { id = id, e = row.e, slot = slot }
+                        got = got + 1
+                    elseif req <= level + SOON_LEVELS and not nextUp then
+                        nextUp = { id = id, e = row.e, slot = slot, req = req }
+                    end
+                end
+                if got >= want then
+                    break
+                end
+            end
+            if nextUp then
+                soon[#soon + 1] = nextUp
+            end
+        end
+    end
+    table.sort(soon, function(a, b)
+        if a.req ~= b.req then
+            return a.req < b.req
+        end
+        return a.slot.index < b.slot.index
+    end)
+    return now, soon
+end
+
+local function UpgradeRows(list, level)
+    local now, soon = Overview.Upgrades(list, level)
+    local rows = {}
+    local function row(u, prefix)
+        local o = TL:Owned(u.id)
+        local state = o and (GREEN .. " (" .. TL.OwnedWhere(o, true) .. " - put it on)|r") or ""
+        rows[#rows + 1] = { id = u.id, text = prefix .. GREY .. u.slot.label .. ":|r " .. TL.TierText(u.e.tier) .. " " ..
+            TL:ColoredName(u.id) .. state .. GREY .. "  " .. TL:SourceBase(u.id) .. "|r" }
+    end
+    for _, u in ipairs(now) do
+        row(u, "")
+    end
+    if #now == 0 then
+        rows[#rows + 1] = { text = GREY .. "Nothing on this list to get at level " .. level .. " - you wear the best of it.|r" }
+    end
+    if #soon > 0 then
+        rows[#rows + 1] = { text = "|cffffd100Coming up:|r" }
+        for _, u in ipairs(soon) do
+            row(u, YELLOW .. "L" .. u.req .. "|r ")
+        end
+    end
+    return rows
+end
+
+function Overview.IsOn()
+    return TL.db and TL.db.window and TL.db.window.overview and true or false
+end
+
+function Overview.Refresh()
+    if not Overview.IsOn() then
+        return
+    end
+    local f = GetPopup()
+    SetPinned(f, true)
+    local canon = CurrentInstance()
+    local hits = canon and InstanceHits(canon)
+    if hits and #hits > 0 then
+        Render(f, "|cff33ff99TierList|r - " .. #hits .. " of your items drop in " .. canon, InstanceRows(hits))
+    else
+        local list = TL:GetActiveList()
+        if not (list and TL:UsesList(list)) then
+            list = TL:ListsForChar()[1]
+        end
+        local level = TL:PlayerLevel() or 60
+        if list then
+            Render(f, "|cff33ff99TierList|r - " .. TL:ListName(list) .. ": level " .. level, UpgradeRows(list, level))
+        else
+            Render(f, "|cff33ff99TierList|r - overview", { { text = GREY .. "No list for this character yet - open /tl.|r" } })
+        end
+    end
+    f:Show()
+end
+
+local queued
+function Overview.Queue()
+    if queued or not Overview.IsOn() then
+        return
+    end
+    queued = true
+    C_Timer.After(0.2, function()
+        queued = false
+        TL.Safe("overview", Overview.Refresh)
+    end)
+end
+
+function Overview.Set(on)
+    TL.db.window.overview = on and true or nil
+    local f = GetPopup()
+    if on then
+        Overview.Refresh()
+    else
+        SetPinned(f, false)
+        f:Hide()
+    end
+    if TL.UI and TL.UI.UpdateOverviewButton then
+        TL.UI:UpdateOverviewButton()
+    end
+end
+
+function Overview.Toggle()
+    Overview.Set(not (Overview.IsOn() and popup and popup:IsShown()))
+end
+
+function TierList_ToggleOverview()
+    if TL.db then
+        Overview.Toggle()
+    end
+end
+
+local lastInstance
+local function CheckInstance()
+    if Overview.IsOn() then
+        lastInstance = CurrentInstance()
+        Overview.Refresh()  -- switches between the instance's drops and the upgrades
+        return
+    end
+    if not TL.db or not TL.db.settings.popup then
+        return
+    end
+    local canon = CurrentInstance()
+    if not canon then
+        lastInstance = nil
+        return
+    end
+    if canon == lastInstance then
+        return
+    end
+    lastInstance = canon
+    local hits = InstanceHits(canon)
+    if #hits == 0 then
+        return
+    end
     Alerts.ShowInstancePopup(canon, hits)
 end
 
@@ -441,6 +667,10 @@ end)
 TL:On("ZONE_CHANGED_NEW_AREA", function()
     C_Timer.After(1, function() TL.Safe("instance", CheckInstance) end)
 end)
+-- the overview follows level, gear, bags and list changes (TL:Changed queues it too)
+TL:On("PLAYER_LEVEL_UP", function() Overview.Queue() end)
+TL:On("PLAYER_EQUIPMENT_CHANGED", function() Overview.Queue() end)
+TL:On("BAG_UPDATE_DELAYED", function() Overview.Queue() end)
 
 -- ---------------------------------------------------------------------------
 -- Test

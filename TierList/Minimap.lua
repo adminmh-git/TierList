@@ -72,6 +72,7 @@ function Button.FillTooltip(tt)
     tt:AddLine(" ")
     tt:AddLine(GREY .. "Left-click:|r open / close", 1, 1, 1)
     tt:AddLine(GREY .. "Right-click:|r lists and options", 1, 1, 1)
+    tt:AddLine(GREY .. "Middle-click:|r overview on / off (stays open)", 1, 1, 1)
     tt:AddLine(GREY .. "Drag:|r move around the minimap", 1, 1, 1)
 end
 
@@ -80,6 +81,8 @@ function Button.OnClick(frame, button)
         if TL.UI and TL.UI.ShowQuickMenu then
             TL.UI:ShowQuickMenu(frame)
         end
+    elseif button == "MiddleButton" then
+        TierList_ToggleOverview()
     else
         TierList_Toggle()
     end

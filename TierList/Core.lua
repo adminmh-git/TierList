@@ -2,9 +2,10 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.13.0"
+TL.VERSION = "0.14.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
+BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
 
 -- ---------------------------------------------------------------------------
 -- Constants
@@ -1674,6 +1675,10 @@ function TL:Changed()
         if TL.UI and TL.UI.Refresh then
             TL.Safe("ui", TL.UI.Refresh, TL.UI)
         end
+        -- the pinned overview (0.14.0) shows list items too
+        if TL.Alerts and TL.Alerts.Overview then
+            TL.Alerts.Overview.Queue()
+        end
     end)
 end
 
@@ -1926,6 +1931,7 @@ local function Help()
         "/tl fill <spec> [count] - add GearQuest's level-60 picks per slot, /tl unfill - remove them",
         "/tl spec - your talent tree and which lists are main spec / offspec; /tl spec <name> | auto",
         "/tl weights - stat weights and stat priorities of every class and spec (also the tab below the window)",
+        "/tl overview - show or hide the overview: it stays open (drops of the dungeon you are in, elsewhere your next upgrades)",
         "/tl test - show a test alert",
         "/tl minimap - show or hide the minimap button",
         "/tl version - your version and whether a newer one is out",
@@ -2036,6 +2042,8 @@ SlashCmdList["TIERLIST"] = function(msg)
         if TL.UI and TL.UI.ShowWeights then
             TL.UI:ShowWeights()
         end
+    elseif cmd == "overview" or cmd == "pin" then
+        TierList_ToggleOverview()
     elseif cmd == "test" then
         if TL.Alerts then
             TL.Alerts:Test()

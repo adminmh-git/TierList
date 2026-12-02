@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.14.0
+
+- **New: the Overview.** It is the small panel that pops up when you enter a dungeon, but you can now switch it on whenever you want. **It stays open until you switch it off**: it does not fade, and it comes back after /reload and logout. That way you can keep it on screen while you level and hover the items for their tooltips.
+  - **In a dungeon or raid** it shows the items of your list that drop there, the same as the pop-up.
+  - **Everywhere else** it shows your **next upgrades**. For each slot you get the best item from your list that you can wear at your level and do not wear yet (two for rings and trinkets), with its tier and where it comes from. If you already carry it, it says so, for example "bags - put it on". Under **Coming up** are the better items you can wear within the next 5 levels. This fits the leveling lists well.
+  - It updates when you level up, change gear, loot something or edit the list.
+- **Ways to switch it on and off:**
+  - the new **Overview** button at the top left of the TierList window (it says "Overview: on" while the Overview is open)
+  - **middle-click** on the minimap button
+  - "Overview (stays open)" in the minimap button's right-click menu and in Options
+  - `/tl overview` (or `/tl pin`)
+  - a **key binding**: Key Bindings > AddOns > TierList > "Show / hide the overview"
+- The dungeon pop-up now has a **Pin** button. It turns the pop-up into the Overview, so it no longer fades. **Unpin** or the X closes the Overview again.
+
 ## 0.13.0
 
 - Three new lists for **Protection Warriors leveling with one-hand weapon and shield**: **"Prot Leveling 1-20"**, **"Prot Leveling 21-40"** and **"Prot Leveling 41-60"**. Each has 5 to 8 choices per slot, from quests, dungeon boss drops, Blacksmithing and Leatherworking, and the Auction House. The tiers are **leveling stages**, as in the Arcane lists:

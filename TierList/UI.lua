@@ -474,6 +474,19 @@ function UI:Create()
     end
     title:SetText("TierList " .. GREY .. TL.VERSION .. "|r")
 
+    -- Overview (0.14.0): the dungeon pop-up on demand, pinned - stays open while you level
+    local ovBtn = Btn(f, "Overview", 84, 18)
+    ovBtn:SetPoint("TOPLEFT", 8, -3)
+    local lvl = f.GetFrameLevel and f:GetFrameLevel()
+    if lvl then
+        ovBtn:SetFrameLevel(lvl + 5) -- above the title bar art
+    end
+    ovBtn:SetScript("OnClick", function() TierList_ToggleOverview() end)
+    Tip(ovBtn, "Overview", "A small panel that stays open until you switch it off (also after /reload): in a dungeon " ..
+        "the items of your list that drop there, everywhere else your next upgrades for your level and the ones " ..
+        "coming up. Also: middle-click the minimap button, /tl overview, or a key binding.")
+    self.overviewBtn = ovBtn
+
     -- everything of the list view sits in one container, so the Stat weights tab can swap it out (0.9.9)
     local lv = CreateFrame("Frame", nil, f)
     lv:SetAllPoints(f)
@@ -1060,6 +1073,7 @@ function UI:BuildRows()
 end
 
 function UI:Refresh()
+    self:UpdateOverviewButton()
     local f = self.frame
     if not f or not f:IsShown() then
         return
@@ -1452,6 +1466,11 @@ function UI:ShowOptionsMenu(anchor)
         { text = "Chat messages", checked = s.chat, func = toggle("chat"), keepOpen = true },
         { text = "Tooltip lines", checked = s.tooltip, func = toggle("tooltip"), keepOpen = true },
         { text = "Dungeon pop-up", checked = s.popup, func = toggle("popup"), keepOpen = true },
+        { text = "Overview (stays open)", checked = TL.Alerts.Overview.IsOn(), keepOpen = true,
+          func = function()
+              TierList_ToggleOverview()
+              UI:ShowOptionsMenu(anchor)
+          end },
         { text = "Minimap button", checked = TL.MinimapButton and TL.MinimapButton:IsShown(), keepOpen = true,
           func = function()
               TL.MinimapButton:Toggle()
@@ -1461,6 +1480,13 @@ function UI:ShowOptionsMenu(anchor)
     })
 end
 
+-- Overview button text follows the state (0.14.0)
+function UI:UpdateOverviewButton()
+    if self.overviewBtn then
+        self.overviewBtn:SetText(TL.Alerts.Overview.IsOn() and "Overview: on" or "Overview")
+    end
+end
+
 -- Right-click menu of the minimap button: switch list, main switches, hide the button.
 function UI:ShowQuickMenu(anchor)
     local s = TL.db.settings
@@ -1468,6 +1494,7 @@ function UI:ShowQuickMenu(anchor)
     local entries = {
         { text = "TierList", isTitle = true },
         { text = "Open / close window", func = function() TierList_Toggle() end },
+        { text = "Overview (stays open)", checked = TL.Alerts.Overview.IsOn(), func = function() TierList_ToggleOverview() end },
         { text = "Lists", isTitle = true },
     }
     for _, l in ipairs(TL:ListsForChar()) do
