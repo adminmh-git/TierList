@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.15.0
+
+- **The Overview has tabs now.** A row of tabs sits under its title:
+  - **Now** shows what the Overview showed before: in a dungeon the items of your list that drop there, elsewhere your next upgrades and the ones coming up.
+  - **One tab per gear slot** lists every item of your list for that slot, best first. Each row shows the level you need (red while it is too high), the tier, the item, "worn", "bags" or "bank" if you have it, and where it comes from. Hover a row for the item tooltip.
+- Each slot tab shows the icon of what you wear there right now. A **green corner** means your list has an upgrade for that slot that you can use now. Hover the tab to see which one.
+- The Overview remembers the last tab, also after /reload.
+- The short dungeon pop-up that fades on its own has no tabs. **Pin** turns it into the Overview with tabs.
+
 ## 0.14.0
 
 - **New: the Overview.** It is the small panel that pops up when you enter a dungeon, but you can now switch it on whenever you want. **It stays open until you switch it off**: it does not fade, and it comes back after /reload and logout. That way you can keep it on screen while you level and hover the items for their tooltips.

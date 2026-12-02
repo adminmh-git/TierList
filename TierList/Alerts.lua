@@ -306,12 +306,141 @@ local function SetPinned(f, on)
     end
     if on then
         f:SetAlpha(1)
+    elseif f.tabs then
+        f.tabs:Hide()
     end
+end
+
+-- Slot tabs of the overview (0.15.0): "Now" (dungeon drops / next upgrades) + one tab per gear slot that lists
+-- every item of that slot. The tab icon is what the character wears there (else the empty-slot picture); a
+-- green corner = the list has an upgrade for that slot that the character can use now.
+local WHITE8 = "Interface\\Buttons\\WHITE8X8"
+local RED = "|cffff5555"
+local INV_SLOT_NAME = {
+    HEAD = "HeadSlot", NECK = "NeckSlot", SHOULDER = "ShoulderSlot", BACK = "BackSlot", CHEST = "ChestSlot",
+    WRIST = "WristSlot", HANDS = "HandsSlot", WAIST = "WaistSlot", LEGS = "LegsSlot", FEET = "FeetSlot",
+    FINGER = "Finger0Slot", TRINKET = "Trinket0Slot", MAINHAND = "MainHandSlot", OFFHAND = "SecondaryHandSlot",
+    RANGED = "RangedSlot",
+}
+local TAB = 22
+
+local function TabButton(parent, w)
+    local b = CreateFrame("Button", nil, parent, "BackdropTemplate")
+    b:SetSize(w, TAB)
+    b:SetBackdrop({ bgFile = WHITE8, edgeFile = WHITE8, edgeSize = 1 })
+    b:SetBackdropColor(0, 0, 0, 0.35)
+    b:SetBackdropBorderColor(0, 0, 0, 1)
+    b.line = b:CreateTexture(nil, "OVERLAY")
+    b.line:SetTexture(WHITE8)
+    b.line:SetPoint("BOTTOMLEFT", 1, 1)
+    b.line:SetPoint("BOTTOMRIGHT", -1, 1)
+    b.line:SetHeight(2)
+    b.line:Hide()
+    b.mark = b:CreateTexture(nil, "OVERLAY")
+    b.mark:SetTexture(WHITE8)
+    b.mark:SetVertexColor(0.25, 1, 0.25, 1)
+    b.mark:SetSize(6, 6)
+    b.mark:SetPoint("TOPRIGHT", -1, -1)
+    b.mark:Hide()
+    TL.Skin.Apply("Highlight", b, 0.12)
+    function b:SetSelected(on)
+        local r, g, bl = TL.Skin.Accent()
+        self.line:SetVertexColor(r, g, bl, 1)
+        self.line:SetShown(on)
+        self:SetBackdropBorderColor(on and r or 0, on and g or 0, on and bl or 0, 1)
+        if self.icon then
+            self.icon:SetAlpha(on and 1 or 0.75)
+        end
+        if self.text then
+            local c = on and 1 or 0.65
+            self.text:SetTextColor(c, c, c)
+        end
+    end
+    return b
+end
+
+local function CreateTabStrip(f)
+    local strip = CreateFrame("Frame", nil, f)
+    strip:SetPoint("TOPLEFT", f, "TOPLEFT", 12, -28)
+    strip:SetPoint("RIGHT", f, "RIGHT", -12, 0)
+    strip:SetHeight(TAB)
+    strip.buttons = {}
+    local now = TabButton(strip, 40)
+    now:SetPoint("LEFT", strip, "LEFT", 0, 0)
+    now.text = now:CreateFontString(nil, "OVERLAY", "GameFontNormalSmall")
+    now.text:SetPoint("CENTER", 0, 1)
+    now.text:SetText("Now")
+    TL.Skin.Apply("Font", now.text)
+    now.key = "NOW"
+    strip.buttons.NOW = now
+    local prev = now
+    for _, slot in ipairs(TL.SLOTS) do
+        if #slot.inv > 0 then
+            local b = TabButton(strip, TAB)
+            b:SetPoint("LEFT", prev, "RIGHT", 2, 0)
+            b.icon = b:CreateTexture(nil, "ARTWORK")
+            b.icon:SetPoint("TOPLEFT", 1, -1)
+            b.icon:SetPoint("BOTTOMRIGHT", -1, 1)
+            b.icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
+            b.key, b.slot = slot.key, slot
+            strip.buttons[slot.key] = b
+            prev = b
+        end
+    end
+    for key, b in pairs(strip.buttons) do
+        b:SetScript("OnClick", function()
+            TL.db.window.overviewTab = key
+            Overview.Refresh()
+        end)
+        b:SetScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            if self.key == "NOW" then
+                GameTooltip:AddLine("Now", 1, 1, 1)
+                GameTooltip:AddLine("In a dungeon: the items of your list that drop there. Elsewhere: your next " ..
+                    "upgrades for your level and the ones coming up.", nil, nil, nil, true)
+            else
+                GameTooltip:AddLine(self.slot.label, 1, 1, 1)
+                GameTooltip:AddLine(self.upgradeText or "Every item of this slot on your list.", nil, nil, nil, true)
+            end
+            GameTooltip:Show()
+        end)
+        b:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    end
+    strip:Hide()
+    return strip
+end
+
+local function UpdateTabStrip(f, list, level, current)
+    local strip = f.tabs
+    local up = {}
+    if list then
+        local now = Overview.Upgrades(list, level)
+        for _, u in ipairs(now) do
+            up[u.slot.key] = up[u.slot.key] or u
+        end
+    end
+    for key, b in pairs(strip.buttons) do
+        b:SetSelected(key == current)
+        if b.icon then
+            local inv = b.slot.inv[1]
+            local tex = GetInventoryItemTexture and GetInventoryItemTexture("player", inv)
+            if not tex and GetInventorySlotInfo then
+                local ok, _, empty = pcall(GetInventorySlotInfo, INV_SLOT_NAME[key])
+                tex = ok and empty or nil
+            end
+            b.icon:SetTexture(tex or 134400)
+            local u = up[key]
+            b.mark:SetShown(u ~= nil)
+            b.upgradeText = u and ("Upgrade you can use now: " .. TL:ColoredName(u.id) ..
+                (TL:Owned(u.id) and (GREEN .. " (you have it - put it on)|r") or "")) or nil
+        end
+    end
+    strip:Show()
 end
 
 local function CreatePopup()
     local f = CreateFrame("Frame", "TierListInstancePopup", UIParent, "BackdropTemplate")
-    f:SetSize(420, 60)
+    f:SetSize(430, 60)
     f:SetPoint("TOPRIGHT", UIParent, "TOPRIGHT", -220, -200)
     f:SetFrameStrata("HIGH")
     f:SetClampedToScreen(true)
@@ -360,6 +489,7 @@ local function CreatePopup()
     end)
     f.pin:SetScript("OnLeave", function() GameTooltip:Hide() end)
     f.lines = {}
+    f.tabs = CreateTabStrip(f)
     f:SetScript("OnUpdate", function(self, elapsed)
         if self.pinned then
             return
@@ -418,11 +548,12 @@ end
 -- rows = { { text = "...", id = itemId or nil }, ... }
 local function Render(f, title, rows)
     f.title:SetText(title)
+    local top = (f.tabs and f.tabs:IsShown()) and (30 + TAB + 4) or 30
     local shown = math.min(#rows, MAX_LINES)
     for i = 1, shown do
         local b = PopupLine(f, i)
         b:ClearAllPoints()
-        b:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -30 - (i - 1) * 18)
+        b:SetPoint("TOPLEFT", f, "TOPLEFT", 14, -top - (i - 1) * 18)
         b:SetPoint("RIGHT", f, "RIGHT", -12, 0)
         if i == shown and #rows > MAX_LINES then
             b.itemId = nil
@@ -436,7 +567,7 @@ local function Render(f, title, rows)
     for i = shown + 1, #f.lines do
         f.lines[i]:Hide()
     end
-    f:SetHeight(42 + shown * 18)
+    f:SetHeight(top + 12 + shown * 18)
 end
 
 local function InstanceRows(hits)
@@ -456,6 +587,7 @@ end
 
 function Alerts.ShowInstancePopup(instanceName, hits)
     local f = GetPopup()
+    f.tabs:Hide() -- the short dungeon pop-up has no slot tabs; Pin turns it into the overview with tabs
     Render(f, "|cff33ff99TierList|r - " .. #hits .. " of your items drop in " .. instanceName, InstanceRows(hits))
     f.left = 25
     f:SetAlpha(1)
@@ -580,23 +712,60 @@ function Overview.Refresh()
     end
     local f = GetPopup()
     SetPinned(f, true)
+    local list = TL:GetActiveList()
+    if not (list and TL:UsesList(list)) then
+        list = TL:ListsForChar()[1]
+    end
+    local level = TL:PlayerLevel() or 60
+    local tab = TL.db.window.overviewTab or "NOW"
+    if tab ~= "NOW" and not TL.SLOT_BY_KEY[tab] then
+        tab = "NOW"
+    end
+    UpdateTabStrip(f, list, level, tab)
+    if tab ~= "NOW" then
+        local slot = TL.SLOT_BY_KEY[tab]
+        if list then
+            local rows = Overview.SlotRows(list, slot, level)
+            Render(f, "|cff33ff99TierList|r - " .. slot.label .. GREY .. "  (" .. TL:ListName(list, GREY) .. GREY .. ")|r", rows)
+        else
+            Render(f, "|cff33ff99TierList|r - " .. slot.label, { { text = GREY .. "No list for this character yet - open /tl.|r" } })
+        end
+        f:Show()
+        return
+    end
     local canon = CurrentInstance()
     local hits = canon and InstanceHits(canon)
     if hits and #hits > 0 then
         Render(f, "|cff33ff99TierList|r - " .. #hits .. " of your items drop in " .. canon, InstanceRows(hits))
+    elseif list then
+        Render(f, "|cff33ff99TierList|r - " .. TL:ListName(list) .. ": level " .. level, UpgradeRows(list, level))
     else
-        local list = TL:GetActiveList()
-        if not (list and TL:UsesList(list)) then
-            list = TL:ListsForChar()[1]
-        end
-        local level = TL:PlayerLevel() or 60
-        if list then
-            Render(f, "|cff33ff99TierList|r - " .. TL:ListName(list) .. ": level " .. level, UpgradeRows(list, level))
-        else
-            Render(f, "|cff33ff99TierList|r - overview", { { text = GREY .. "No list for this character yet - open /tl.|r" } })
-        end
+        Render(f, "|cff33ff99TierList|r - overview", { { text = GREY .. "No list for this character yet - open /tl.|r" } })
     end
     f:Show()
+end
+
+-- Every item of one slot on the list, best first: level needed (red while too high), tier, name, whether the
+-- character wears / has it, and where it comes from.
+function Overview.SlotRows(list, slot, level)
+    local rows = {}
+    for _, row in ipairs(TL:SlotItems(list, slot.key)) do
+        local id = row.id
+        local d = TL.ItemDB and TL.ItemDB[id]
+        local req = d and d[3]
+        local o = TL:Owned(id)
+        local state = ""
+        if o then
+            state = GREEN .. " (" .. (o.equipped and "worn" or TL.OwnedWhere(o, true)) .. ")|r"
+        end
+        local lvl = (req and req > 1) and (((req > level) and RED or GREY) .. "L" .. req .. "|r ") or ""
+        rows[#rows + 1] = { id = id, text = lvl .. TL.TierText(row.e.tier) .. " " .. TL:ColoredName(id) .. state ..
+            GREY .. "  " .. TL:SourceBase(id) .. "|r" }
+    end
+    if #rows == 0 then
+        rows[1] = { text = GREY .. "No " .. slot.label .. " items on this list.|r" }
+    end
+    return rows
 end
 
 local queued
