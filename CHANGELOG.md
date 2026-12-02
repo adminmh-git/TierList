@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.13.0
+
+- Three new lists for **Protection Warriors leveling with one-hand weapon and shield**: **"Prot Leveling 1-20"**, **"Prot Leveling 21-40"** and **"Prot Leveling 41-60"**. Each has 5 to 8 choices per slot, from quests, dungeon boss drops, Blacksmithing and Leatherworking, and the Auction House. The tiers are **leveling stages**, as in the Arcane lists:
+  - 1-20: C from level 1, B from 10, A from 15, S from 18.
+  - 21-40: C from level 18, B from 26, A from 31, S from 36.
+  - 41-60: C from level 38, B from 46, A from 51, S from 56.
+
+  Within a stage, the better item comes first.
+- These are TierList's own picks, with no guide behind them. Items are ranked by a leveling score: Strength first, then Stamina, Agility and armor, and weapon damage counts a lot. A raid-tank score would rank big shields and Defense too high for questing.
+- **Weapons are One-Hand only.** In WoW Forever, Devastate needs a one-hand weapon, so "Main Hand" weapons are left out. The off hand slot lists shields only.
+- **Quests are checked for a Troll Warrior.** Several Tirisfal quests are Undead-only, for example the Making Repairs chain. Those rewards are not in the lists. Raid loot, PvP items and Engineering helmets are left out too. So are the Tier 0.5 chain and items that need Revered or Exalted reputation.
+- **Crafted items** include Blacksmithing's new Merchant's Favor sets (Veteran's, Guard's, Officer's and Sentinel's) and Leatherworking's (Defender's and Brawler's). These are **BoP**, so only the crafter can wear them. Each item note says the level, the stats, where the item comes from, and the Auction House price on the Horde side (2 December 2026).
+- The slot headers show enchants for Prot leveling:
+  - Main hand: Fiery Weapon. It has no level or item-level limit, so it is worth putting on every new weapon.
+  - Shield: Thorium Shield Spike, or Iron Shield Spike as the cheaper choice. A Blacksmith has to put the spike on.
+  - Feet: Boots - Speed (8%). The cheaper Minor Speed is only 4% in Forever.
+  - Necklace: the new Necklace - Strength.
+  - Legs: the new Forceful Armor Kits.
+  - Bracers, gloves, chest and cloak: Strength, Stats and Defense enchants.
+- A Warrior without a list gets "Prot Leveling 1-20". The next list takes over at level 21, and the last one at 41, on the level-up itself, as with the Arcane lists.
+
 ## 0.12.0
 
 - New list **"Arcane Leveling 27-45"** for Mages, the follow-up to "Arcane Leveling 12-40". Here too the tiers are **leveling stages**: C from level 27, B from 30, A from 35, S from 40. Most of its 26 items are crafted or cheap on the Auction House:
