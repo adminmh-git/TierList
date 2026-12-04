@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.15.0"
+TL.VERSION = "0.16.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -748,6 +748,24 @@ function TL:SpecSeedIds()
     return ids
 end
 
+-- seed.replaces: the seed id of the list this one takes over from (0.12.0), or since 0.16.0 a list of
+-- them (a Frost leveling list follows the Frost list before it or an Arcane leveling list)
+function TL.SeedReplaces(seed, seedId)
+    local r = seed and seed.replaces
+    if not r or not seedId then
+        return false
+    end
+    if type(r) == "table" then
+        for _, id in ipairs(r) do
+            if id == seedId then
+                return true
+            end
+        end
+        return false
+    end
+    return r == seedId
+end
+
 function TL:ApplySeeds()
     if not self.Seeds then
         return
@@ -804,7 +822,7 @@ function TL:ApplySeeds()
                     list.chars[self.charKey] = true
                     self.db.active[self.charKey] = list.id
                     TL.Print("active list is now \"" .. TL:ListName(list) .. "\"" .. (cur and (" (was \"" .. TL:ListName(cur) .. "\", still there)") or "") .. ".")
-                elseif seed.replaces and cur.seedId == seed.replaces then
+                elseif TL.SeedReplaces(seed, cur.seedId) then
                     -- 0.12.0: the next leveling list takes over from the one it follows (shown list only;
                     -- a list the player picked by hand stays). The old one no longer counts for the character.
                     cur.chars[self.charKey] = nil

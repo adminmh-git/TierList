@@ -1,5 +1,29 @@
 # Changelog
 
+## 0.16.0
+
+- Three new lists for **Frost Mages leveling**: **"Frost Leveling 1-20"**, **"Frost Leveling 21-40"** and **"Frost Leveling 41-60"**. Each has up to 8 choices per slot, from quests, dungeon boss drops, the Auction House, Tailoring and Enchanting. The tiers are **leveling stages**, as in the Prot lists:
+  - 1-20: C from level 1, B from 10, A from 15, S from 18.
+  - 21-40: C from level 18, B from 26, A from 31, S from 36.
+  - 41-60: C from level 38, B from 46, A from 51, S from 56.
+
+  Within a stage, the better item comes first.
+- These are TierList's own picks for **any Horde Frost Mage**, with no guide behind them. Items are ranked by a leveling score: Frost damage and spell damage first, then Intellect, crit and hit, mana per 5 sec, Stamina and Spirit. Arcane damage counts a little, for Arcane Missiles and Arcane Explosion.
+- **WoW Forever's Frost cloth sets are in, next to the normal items.** Silky (levels 12 to 25), Frothing (30 to 50) and Netherfroth (42 and 45) have the same stats as the Arcane sets, Pearly, Golden and Nethershine. Their mat is a Globe of Water (about 4 silver) instead of a Golden Pearl (about 1.30 gold). These pieces are **BoP**, and the item note says that only a Tailor can make and wear them. Arcane-only items such as the Windweaver Staff and the Golden set are not in the Frost lists.
+- **Weapons:** staves, or a dagger or one-hand sword together with an off hand. A one-hander is ranked together with the best off hand of its stage, and its note names that off hand. The ranged slot lists wands.
+- **Quests are checked for Horde Mages.** A quest only Undead or only Trolls can do says so in the note.
+- **Left out:**
+  - raid loot, PvP items, the Tier 0.5 chain, and items that need Revered or Exalted reputation;
+  - anything whose cheapest way costs more than 50 gold, for example the Elemental Mage Staff (about 415 gold) or the Belt of the Archmage pattern.
+
+  Each item note says the level, the stats, where the item comes from, and the Auction House price on the Horde side (4 December 2026).
+- **Switching from Arcane:** the Frost lists wait until your talents are in the Frost tree. Then the list for your level becomes your active list instead of "Arcane Leveling". At level 21 and 41 the next Frost list takes over. If TierList can't read your talents, `/tl spec frost` sets the tree by hand.
+- The slot headers show enchants for Frost leveling:
+  - Weapon: Revelation. **Winter's Might** (+15 Frost damage) is the alternative, if an enchanter has the formula from the Winter Veil holiday quest.
+  - Necklace: Spell Power. Bracers: Greater Spellpower, or Intellect as the cheaper choice.
+  - Legs: the Mystic armor kits.
+  - Boots: Speed.
+
 ## 0.15.0
 
 - **The Overview has tabs now.** A row of tabs sits under its title:

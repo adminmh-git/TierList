@@ -57,8 +57,14 @@ A character with no list yet gets one ready-made list of its class (a Shaman get
 | Resto Shaman (ConquestCapped pre-raid) | Shaman, Restoration | ConquestCapped "WoW Forever Restoration Shaman Pre-Raid BiS" by Kir |
 | Arcane Leveling 12-40 | Mage, Arcane | TierList's own leveling picks (crafted Pearly and Golden cloth, Glimmering Staff, cheap Auction House items) |
 | Arcane Leveling 27-45 | Mage, Arcane | TierList's own leveling picks (crafted Golden and Nethershine cloth, Radiant Staff, cheap Auction House items, Horde quests) |
+| Frost Leveling 1-20 / 21-40 / 41-60 | Mage, Frost | TierList's own leveling picks for any Horde Frost Mage: quests, dungeon boss drops, the Auction House, Tailoring and Enchanting |
+| Prot Leveling 1-20 / 21-40 / 41-60 | Warrior, Protection | TierList's own leveling picks for one-hand and shield: quests (Troll), dungeon boss drops, the Auction House, Blacksmithing and Leatherworking |
 
-Tiers follow each guide's own ranking. The item notes in tooltips quote the guide. In the "Arcane Leveling" lists the tiers are leveling stages instead: C from level 12, B from 20, A from 25, S from 30 in "12-40"; C from 27, B from 30, A from 35, S from 40 in "27-45". A Mage switches to the 27-45 list at level 27.
+Tiers follow each guide's own ranking. The item notes in tooltips quote the guide. In the leveling lists the tiers are leveling stages instead:
+
+- "Arcane Leveling": C from level 12, B from 20, A from 25, S from 30 in "12-40"; C from 27, B from 30, A from 35, S from 40 in "27-45". A Mage switches to the 27-45 list at level 27.
+- "Frost Leveling" and "Prot Leveling": C from level 1, B from 10, A from 15, S from 18 in "1-20"; C from 18, B from 26, A from 31, S from 36 in "21-40"; C from 38, B from 46, A from 51, S from 56 in "41-60". The next list takes over at level 21 and 41.
+- A Mage gets the Frost lists once its talents are in the Frost tree. They then take over from an Arcane leveling list.
 
 ## Credits
 
