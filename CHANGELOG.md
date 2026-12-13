@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.17.0
+
+- Six new lists for **Priests leveling** (Horde: Undead and Troll), each with up to 8 choices per slot from quests, dungeon boss drops, the Auction House, Tailoring and Enchanting:
+  - **"Shadow Leveling 1-20"**, **"21-40"** and **"41-60"**. This is your shown list. It ranks Shadow damage and spell damage first, then Intellect, Spirit (Spirit Tap doubles it after every kill), crit and hit, mana per 5 sec and Stamina. Holy damage counts a little, for Smite before Mind Flay.
+  - **"Heal Set Leveling 1-20"**, **"21-40"** and **"41-60"**. These are for a second set you swap to when you heal a dungeon. They rank healing first, then mana per 5 sec, Intellect, Spirit, crit and Stamina. They **count for your Priest without becoming the shown list**: tooltips and the dungeon pop-up name them, and with Shadow talents they count as offspec (Greed, no Need banner).
+- The tiers are leveling stages, as in the other leveling lists: 1-20 = C from level 1, B 10, A 15, S 18; 21-40 = C 18, B 26, A 31, S 36; 41-60 = C 38, B 46, A 51, S 56.
+- **No price cap** on these lists. Expensive Auction House items such as Hand of Edward the Odd are in, with their price in the note. Raid loot, PvP items, the Tier 0.5 chain and items that need Revered or Exalted reputation are still left out.
+- **Weapons:** staves, or a dagger or mace together with an off hand. The ranged slot lists wands. The Priest school sets from the Durotar Supply and Logistics camp (Shadow, Pristine) are in; they are BoP, and the note says that only a Tailor can make and wear them.
+- **A new Priest gets "Shadow Leveling" right away**, instead of the Discipline pre-raid list. At level 21 and 41 the next Shadow list takes over, and the next Heal Set list replaces the one before it.
+- The slot headers show enchants. Enchants have no level limit in WoW Forever, so the best pick is the strongest one, with a cheaper one next to it:
+  - Weapon: **Insight** (35% chance on a spell cast: +100% Spirit for 10 seconds). From level 41 there are luxury options: Spellblasting (+65 spell power) on a staff, Spell Power (+30) on a one-hander, and Mighty Healing Power for the heal set.
+  - Necklace: Spell Power, or Healing Power on the heal set. Bracers: Greater Spellpower, or Greater Spirit as the cheaper choice.
+  - Chest: Greater Stats, or Stats as the cheaper choice. Cloak: Greater Defense.
+  - Hands and legs: the Mystic armor kits. Boots: Speed. Off hand: Excellent Spirit (Shadow) or Superior Intellect (heal set), or Wisdom as the cheaper choice.
+
 ## 0.16.0
 
 - Three new lists for **Frost Mages leveling**: **"Frost Leveling 1-20"**, **"Frost Leveling 21-40"** and **"Frost Leveling 41-60"**. Each has up to 8 choices per slot, from quests, dungeon boss drops, the Auction House, Tailoring and Enchanting. The tiers are **leveling stages**, as in the Prot lists:

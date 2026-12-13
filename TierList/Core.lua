@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.16.0"
+TL.VERSION = "0.17.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -816,6 +816,16 @@ function TL:ApplySeeds()
                 if seed.assign and not seed.activate then
                     -- counts for this character (tooltips, alerts, dungeon pop-up), the active list stays
                     list.chars[self.charKey] = true
+                    -- 0.17.0: a counting leveling list (the Priest heal set lists) takes over from the one
+                    -- before it, so only the current level band counts
+                    local reps = type(seed.replaces) == "table" and seed.replaces or { seed.replaces }
+                    for _, rid in ipairs(reps) do
+                        local rd = rid and self.db.seedsDone[rid]
+                        local rl = rd and self:GetList(rd.list)
+                        if rl and rl ~= list and rl.chars[self.charKey] and self.db.active[self.charKey] ~= rl.id then
+                            rl.chars[self.charKey] = nil
+                        end
+                    end
                     TL.Print("\"" .. TL:ListName(list) .. "\" now counts for this character too (" ..
                         TL.Spec.Label(list.spec) .. "; Edit removes it).")
                 elseif not cur or (cur.note and cur.note ~= list.note and not cur.seedId and cur.note:find("wowsims", 1, true)) then
