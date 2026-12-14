@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.18.0"
+TL.VERSION = "0.18.1"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -773,6 +773,8 @@ end
 TL.RETIRED_SEEDS = {
     "tierlist-arcane-mage-leveling", "tierlist-arcane-mage-leveling-27", "tierlist-frost-mage-leveling-1",
     "tierlist-frost-mage-leveling-21", "tierlist-frost-mage-leveling-41",
+    -- 0.18.1: "Arcane/Fire 60" had raid loot in it; "Arcane/Fire Pre-Raid" (shown) + "Arcane/Fire Raid" (counts) now
+    "tierlist-mage-arcane-fire-60",
 }
 
 function TL:RetireSeeds()
@@ -795,8 +797,8 @@ function TL:RetireSeeds()
         end
     end
     if #gone > 0 then
-        TL.Print("removed the old Mage lists " .. table.concat(gone, ", ") ..
-            ": \"Arcane Leveling 1-57\" and \"Arcane/Fire 60\" take their place.")
+        TL.Print("removed the old Mage lists " .. table.concat(gone, ", ") .. ": the Mage lists are now \"Arcane " ..
+            "Leveling 1-57\", \"Arcane/Fire Pre-Raid\" and \"Arcane/Fire Raid\".")
     end
     return #gone
 end

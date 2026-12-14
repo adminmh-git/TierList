@@ -56,14 +56,15 @@ A character with no list yet gets one ready-made list of its class (a Shaman get
 | Elemental (ConquestCapped pre-raid) | Shaman, Elemental | ConquestCapped "WoW Forever Elemental Shaman Pre-Raid BiS" by Kir |
 | Resto Shaman (ConquestCapped pre-raid) | Shaman, Restoration | ConquestCapped "WoW Forever Restoration Shaman Pre-Raid BiS" by Kir |
 | Arcane Leveling 1-57 | Mage, Arcane | TierList's own leveling picks for any Horde Mage: quests, dungeon boss drops, the Auction House, Tailoring (Pearly, Golden and Nethershine cloth) and Enchanting |
-| Arcane/Fire 60 | Mage, Arcane | TierList's own level-60 ranking for an Arcane/Fire Mage (Arcane Power, Pyroblast with Heating Up): the top 5 per slot, raid loot included |
+| Arcane/Fire Pre-Raid | Mage, Arcane | TierList's own level-60 ranking for an Arcane/Fire Mage (Arcane Power, Pyroblast with Heating Up): the top 5 per slot from dungeons, quests, crafting, reputation, vendors and world drops - no raid loot |
+| Arcane/Fire Raid | Mage, Arcane | The same ranking with the raids: Hyjal Summit, Barrow Deeps, Onyxia and the Tier 1 Manaflare Regalia |
 | Prot Leveling 1-20 / 21-40 / 41-60 | Warrior, Protection | TierList's own leveling picks for one-hand and shield: quests (Troll), dungeon boss drops, the Auction House, Blacksmithing and Leatherworking |
 
 Tiers follow each guide's own ranking. The item notes in tooltips quote the guide. In the leveling lists the tiers are leveling stages instead:
 
 - "Arcane Leveling 1-57": C from level 1, B from 20, A from 35, S from 48.
 - "Prot Leveling": C from level 1, B from 10, A from 15, S from 18 in "1-20"; C from 18, B from 26, A from 31, S from 36 in "21-40"; C from 38, B from 46, A from 51, S from 56 in "41-60". The next list takes over at level 21 and 41.
-- "Arcane/Fire 60" ranks instead: S is the best item of a slot, A the 2nd and 3rd, B the 4th and 5th. A Mage gets it at level 58 once its talents are in the Arcane tree; it then takes over from "Arcane Leveling 1-57".
+- "Arcane/Fire Pre-Raid" and "Arcane/Fire Raid" rank instead: S is the best item of a slot, A the 2nd and 3rd, B the 4th and 5th. A Mage gets the pre-raid list as its shown list at level 58 once its talents are in the Arcane tree; it then takes over from "Arcane Leveling 1-57". The raid list counts for the Mage too (tooltips, raid pop-up) without being the shown list.
 
 ## Credits
 

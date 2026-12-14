@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.1
+
+- **"Arcane/Fire 60" is split in two**, because it mixed raid loot into what you should farm before raiding:
+  - **"Arcane/Fire Pre-Raid"**: the top 5 per slot from dungeons, quests, crafting, reputation, vendors and world drops. No Hyjal Summit, Barrow Deeps or Onyxia loot, no Tier 1, no items for The Watchers reputation (it comes from the Barrow Deeps raid) and no reward for the Head of Onyxia. This is your shown list from level 58 with Arcane talents. It now has, for example, the Tier 0.5 Sorcerer's Crown, Rod of the Ogre Magi, Witchblade and the crafted Manaflare Boots.
+  - **"Arcane/Fire Raid"**: the ranking with the raids, as "Arcane/Fire 60" was. It counts for your Mage too, so tooltips and the raid pop-up show raid upgrades, but it is not the shown list.
+- The old "Arcane/Fire 60" list is deleted once when you log in, with a line in the chat.
+- The crafted Manaflare pieces (Tailoring 300) now say in their note that they are not the Tier 1 pieces of the same name, and that nobody knows yet where the pattern comes from.
+
 ## 0.18.0
 
 - **The Mage lists are now two instead of five.** "Arcane Leveling 12-40", "Arcane Leveling 27-45" and "Frost Leveling 1-20 / 21-40 / 41-60" are gone. TierList deletes them once when you log in and says so in the chat. Lists you made yourself are not touched.
