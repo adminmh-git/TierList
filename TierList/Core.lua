@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.17.0"
+TL.VERSION = "0.18.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -766,10 +766,46 @@ function TL.SeedReplaces(seed, seedId)
     return r == seedId
 end
 
+-- 0.18.0: seeds that left the addon. The five Mage lists of 0.10.0-0.16.0 (Arcane Leveling 12-40 / 27-45, Frost
+-- Leveling 1-20 / 21-40 / 41-60) were too many and had nothing for an Arcane Mage past 45; "Arcane Leveling 1-57"
+-- and "Arcane/Fire 60" replace them. Each old list is deleted once; a character that showed it gets the new list
+-- through the new seeds' own activation (level range + talent tree).
+TL.RETIRED_SEEDS = {
+    "tierlist-arcane-mage-leveling", "tierlist-arcane-mage-leveling-27", "tierlist-frost-mage-leveling-1",
+    "tierlist-frost-mage-leveling-21", "tierlist-frost-mage-leveling-41",
+}
+
+function TL:RetireSeeds()
+    self.db.retired = self.db.retired or {}
+    local gone = {}
+    for _, rid in ipairs(self.RETIRED_SEEDS) do
+        if not self.db.retired[rid] then
+            self.db.retired[rid] = true
+            local done = self.db.seedsDone and self.db.seedsDone[rid]
+            local list = done and self.db.lists[done.list]
+            if list and list.seedId == rid then
+                self.db.lists[list.id] = nil
+                for key, lid in pairs(self.db.active) do
+                    if lid == list.id then
+                        self.db.active[key] = nil
+                    end
+                end
+                gone[#gone + 1] = "\"" .. tostring(list.name) .. "\""
+            end
+        end
+    end
+    if #gone > 0 then
+        TL.Print("removed the old Mage lists " .. table.concat(gone, ", ") ..
+            ": \"Arcane Leveling 1-57\" and \"Arcane/Fire 60\" take their place.")
+    end
+    return #gone
+end
+
 function TL:ApplySeeds()
     if not self.Seeds then
         return
     end
+    self:RetireSeeds()
     local function create(seed)
         local list = self:CreateList(seed.name, seed.class, seed.build)
         list.note = seed.source

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.18.0
+
+- **The Mage lists are now two instead of five.** "Arcane Leveling 12-40", "Arcane Leveling 27-45" and "Frost Leveling 1-20 / 21-40 / 41-60" are gone. TierList deletes them once when you log in and says so in the chat. Lists you made yourself are not touched.
+- **"Arcane Leveling 1-57"** replaces all of them: one list for levels 1 to 57, with up to 8 choices per slot from quests, dungeon boss drops, the Auction House, Tailoring and Enchanting. It ranks Arcane damage and spell damage first, then Fire damage, Intellect, crit and hit. The Arcane cloth sets from the Durotar Supply and Logistics camp (Pearly, Golden, Nethershine) are in. The tiers are leveling stages: C from level 1, B from 20, A from 35, S from 48. A new Mage gets this list right away.
+- **New: "Arcane/Fire 60"**, for an Arcane/Fire Mage at level 60 (Arcane Power, Pyroblast with Heating Up, Fire Blast on cooldown). It lists the **top 5 items per slot**: S is the best, A the 2nd and 3rd, B the 4th and 5th.
+  - It includes the **raids that opened on December 9**: Hyjal Summit, Barrow Deeps and Onyxia's Lair. Molten Core is not open in WoW Forever, so its loot is not in the list. PvP items are left out.
+  - It includes the **Tier 1 set, Manaflare Regalia**. Each piece comes from a "Corrupted ... of the Warden" token: the helm from Onyxia, the shoulders from Kathris the Haunted, the chest from The Wild King and the boots from Tracker Stillwind. No loot table names a boss for the gloves and pants tokens yet. The 5-piece bonus takes 60 seconds off the cooldown of Arcane Power.
+  - The ranking weighs spell damage 1, Arcane damage 0.6, Fire damage 0.4, Intellect 0.55 (Arcane Blast and Arcane Wrath scale with it), 1% crit 10 and 1% hit 8. Proc and use effects on trinkets are estimates, and the item note says so.
+  - A Mage gets the list at level 58 once its talents are in the Arcane tree. It then takes over from "Arcane Leveling 1-57". If TierList cannot read your talents, `/tl spec arcane` sets the tree by hand.
+- The new raid items now show their boss and level in tooltips, for example "Time-Lost Battalion - Hyjal Summit".
+- Enchants for both lists: Spellblasting on a staff, Spell Power on a one-hander (its formula drops in Molten Core, which is not open yet), Greater Spellpower on the bracers, Superior Intellect on the chest and off hand, and the Rugged armor kit on hands and legs.
+
 ## 0.17.0
 
 - Six new lists for **Priests leveling** (Horde: Undead and Troll), each with up to 8 choices per slot from quests, dungeon boss drops, the Auction House, Tailoring and Enchanting:
