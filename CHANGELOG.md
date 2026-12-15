@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.18.2
+
+- **The list info next to the search no longer runs over the buttons.** The ready-made lists have long build texts, and the window printed all of it there, wrapping across Fill, Options and the first slot rows. It is now two short lines that never wrap: the item count and class on top, the head of the build below (for example "Level 60 Arcane/Fire Mage"), cut with "..." if it is still too long. Hover it to read the whole build, the spec and who uses the list.
+- The chat line for a new ready-made list also names only the head of its build.
+
 ## 0.18.1
 
 - **"Arcane/Fire 60" is split in two**, because it mixed raid loot into what you should farm before raiding:

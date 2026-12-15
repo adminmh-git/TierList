@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.18.1"
+TL.VERSION = "0.18.2"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -204,6 +204,21 @@ end
 
 function TL.Trim(s)
     return (tostring(s or ""):gsub("^%s+", ""):gsub("%s+$", ""))
+end
+
+-- 0.18.2: the head of a build text for one short line, up to the first ":", " (", ". " or " - ":
+-- "Level 60 Arcane/Fire Mage (Arcane Power, ...): the top 5 ..." -> "Level 60 Arcane/Fire Mage".
+-- The whole text stays in the list tooltip.
+function TL.ShortBuild(build)
+    build = TL.Trim(build)
+    local cut = #build + 1
+    for _, sep in ipairs({ ":", " (", ". ", " - " }) do
+        local p = build:find(sep, 1, true)
+        if p and p > 1 and p < cut then
+            cut = p
+        end
+    end
+    return TL.Trim(build:sub(1, cut - 1))
 end
 
 function TL.TierText(tier)
@@ -839,7 +854,7 @@ function TL:ApplySeeds()
     for _, seed in ipairs(self.Seeds) do
         if seed.id and not self.db.seedsDone[seed.id] then
             self.db.seedsDone[seed.id] = { list = create(seed).id, v = seed.version }
-            TL.Print("new list \"" .. TL.ClassText(seed.class, seed.name) .. "\" (" .. (seed.build or "") .. ").")
+            TL.Print("new list \"" .. TL.ClassText(seed.class, seed.name) .. "\" (" .. TL.ShortBuild(seed.build) .. ").")
         end
         -- once per character of the seed's class: make it the active list if that character still
         -- uses an older seed list (or none); switching back later is respected

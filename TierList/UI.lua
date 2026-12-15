@@ -577,11 +577,37 @@ function UI:Create()
     end)
     Tip(scopeAll, "Search all items", "Search every WoW Forever item TierList knows, then add it with + (uses the tier picked at the bottom).")
     self.scopeList, self.scopeAll = scopeList, scopeAll
-    local info = Label(lv, "", "GameFontDisableSmall")
-    info:SetPoint("LEFT", scopeAll, "RIGHT", 10, 0)
-    info:SetPoint("RIGHT", f, "RIGHT", -16, 0)
-    info:SetJustifyH("RIGHT")
-    self.info = info
+    -- list info right of the search (0.18.2): two lines that never wrap - "80 items - Mage" and the
+    -- head of the build ("Level 60 Arcane/Fire Mage"), cut with "..." when too long. The long build
+    -- texts of the ready-made lists used to wrap over the buttons and the first slot rows.
+    -- Hovering shows the whole build and the list details.
+    local infoBox = CreateFrame("Frame", nil, lv)
+    infoBox:SetPoint("LEFT", scopeAll, "RIGHT", 10, 0)
+    infoBox:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+    infoBox:SetHeight(26)
+    infoBox:EnableMouse(true)
+    local function OneLine(fs)
+        fs:SetJustifyH("RIGHT")
+        fs:SetWordWrap(false)
+        if fs.SetMaxLines then
+            fs:SetMaxLines(1)
+        end
+        return fs
+    end
+    local info = OneLine(Label(infoBox, "", "GameFontDisableSmall"))
+    local info2 = OneLine(Label(infoBox, "", "GameFontDisableSmall"))
+    info2:SetPoint("BOTTOMLEFT", 0, 0)
+    info2:SetPoint("BOTTOMRIGHT", 0, 0)
+    infoBox:SetScript("OnEnter", function(self)
+        local l = TL:GetActiveList()
+        if l then
+            GameTooltip:SetOwner(self, "ANCHOR_BOTTOM")
+            UI.ListTip(l)(GameTooltip)
+            GameTooltip:Show()
+        end
+    end)
+    infoBox:SetScript("OnLeave", function() GameTooltip:Hide() end)
+    self.info, self.info2, self.infoBox = info, info2, infoBox
 
     -- list area
     local sf = CreateFrame("ScrollFrame", "TierListScroll", lv, "UIPanelScrollFrameTemplate")
@@ -1098,9 +1124,21 @@ function UI:Refresh()
     end
     if list then
         local cls = list.class and TL.ClassText(list.class) or "any class"
-        self.info:SetText(TL:CountItems(list) .. " items - " .. cls .. (list.build ~= "" and (" - " .. list.build) or ""))
+        local short = TL.ShortBuild(list.build)
+        self.info:SetText(TL:CountItems(list) .. " items - " .. cls)
+        self.info2:SetText(short)
+        -- one line sits in the middle of the search row, two lines fill it top and bottom
+        self.info:ClearAllPoints()
+        if short ~= "" then
+            self.info:SetPoint("TOPLEFT", self.infoBox, "TOPLEFT", 0, 0)
+            self.info:SetPoint("TOPRIGHT", self.infoBox, "TOPRIGHT", 0, 0)
+        else
+            self.info:SetPoint("LEFT", self.infoBox, "LEFT", 0, 0)
+            self.info:SetPoint("RIGHT", self.infoBox, "RIGHT", 0, 0)
+        end
     else
         self.info:SetText("")
+        self.info2:SetText("")
     end
     local data = self:BuildRows()
     local y = 0
