@@ -143,6 +143,61 @@ local function Tip(frame, title, text)
     frame:HookScript("OnLeave", function() GameTooltip:Hide() end)
 end
 
+-- 0.18.3: smooth mouse-wheel scrolling. Blizzard's scroll frame jumps half the visible height per
+-- wheel notch (about 6 rows of the list at once). Now each notch moves SCROLL_STEP pixels and the
+-- list glides there; quick notches add up, so fast scrolling still gets far.
+local SCROLL_STEP = ROW_H * 2 -- pixels per wheel notch
+local SCROLL_SPEED = 14 -- how fast the list catches up (share of the way per second)
+
+local function SmoothScroll(sf)
+    local sb = sf.ScrollBar or (sf.GetName and sf:GetName() and _G[sf:GetName() .. "ScrollBar"])
+    if sb then
+        sb.scrollStep = SCROLL_STEP -- the arrow buttons step the same way
+    end
+    local target, last
+    local function set(v)
+        if sb and sb.SetValue then
+            sb:SetValue(v) -- the template's way: the bar moves the frame and stays in step
+        else
+            sf:SetVerticalScroll(v)
+        end
+        last = sf:GetVerticalScroll()
+    end
+    local function stop(self)
+        target, last = nil, nil
+        self:SetScript("OnUpdate", nil)
+    end
+    local function glide(self, elapsed)
+        local cur = self:GetVerticalScroll()
+        -- moved by something else (scroll bar dragged, list rebuilt): let that win
+        if not target or (last and math.abs(cur - last) > 1) then
+            return stop(self)
+        end
+        target = math.min(target, self:GetVerticalScrollRange())
+        local d = target - cur
+        if math.abs(d) < 1.5 then
+            set(target)
+            return stop(self)
+        end
+        local move = d * math.min(1, (elapsed or 0) * SCROLL_SPEED)
+        if math.abs(move) < 1 then
+            move = d > 0 and 1 or -1 -- always at least a pixel, so it never stalls
+        end
+        set(cur + move)
+    end
+    sf:EnableMouseWheel(true)
+    sf:SetScript("OnMouseWheel", function(self, delta)
+        local max = self:GetVerticalScrollRange()
+        if max <= 0 then
+            return
+        end
+        local from = target or self:GetVerticalScroll()
+        target = math.max(0, math.min(max, from - delta * SCROLL_STEP))
+        last = self:GetVerticalScroll()
+        self:SetScript("OnUpdate", glide)
+    end)
+end
+
 local function MultiLineBox(parent, w, h)
     local holder = CreateFrame("Frame", nil, parent, "BackdropTemplate")
     holder:SetSize(w, h)
@@ -614,6 +669,7 @@ function UI:Create()
     sf:SetPoint("TOPLEFT", 12, -88)
     sf:SetPoint("BOTTOMRIGHT", -32, 48)
     Skin.Apply("ScrollBar", sf.ScrollBar or _G.TierListScrollScrollBar)
+    SmoothScroll(sf)
     local content = CreateFrame("Frame", nil, sf)
     content:SetSize(WIDTH - 44, 10)
     sf:SetScrollChild(content)

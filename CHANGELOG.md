@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.18.3
+
+- **Smooth scrolling in the list window.** One notch of the mouse wheel used to jump half the window (about six rows) at once. Now each notch moves about two rows and the list glides there. Quick notches add up, so you still get through a long list fast. Dragging the scroll bar works as before.
+
 ## 0.18.2
 
 - **The list info next to the search no longer runs over the buttons.** The ready-made lists have long build texts, and the window printed all of it there, wrapping across Fill, Options and the first slot rows. It is now two short lines that never wrap: the item count and class on top, the head of the build below (for example "Level 60 Arcane/Fire Mage"), cut with "..." if it is still too long. Hover it to read the whole build, the spec and who uses the list.
