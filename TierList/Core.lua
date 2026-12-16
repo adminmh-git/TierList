@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.18.3"
+TL.VERSION = "0.19.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -722,8 +722,10 @@ end
 -- Seeds with activate = "spec" (0.9.8, the three Shaman lists: one per talent tree) wait until the talents
 -- are readable (about 2 s after login, Spec.Recheck runs ApplySeeds again); then only the list of the
 -- character's tree becomes its active list, the others stay in the List menu.
+-- 0.19.0: assign = "spec" (the Resto Druid raid list) waits the same way, so the list counts only for a
+-- character in its tree and not for every character of the class.
 function TL:SpecSeedReady(seed)
-    if seed.activate ~= "spec" then
+    if seed.activate ~= "spec" and seed.assign ~= "spec" then
         return true
     end
     local cur = self.Spec and self.Spec.Current()
@@ -756,7 +758,7 @@ end
 function TL:SpecSeedIds()
     local ids = {}
     for _, seed in ipairs(self.Seeds or {}) do
-        if seed.id and (seed.activate == "spec" or not self:SeedLevelReady(seed)) then
+        if seed.id and (seed.activate == "spec" or seed.assign == "spec" or not self:SeedLevelReady(seed)) then
             ids[seed.id] = true
         end
     end

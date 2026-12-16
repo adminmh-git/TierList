@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.19.0
+
+- **New: two Restoration Druid lists** from ConquestCapped's "WoW Forever Restoration Druid BiS" guide by Kir (updated December 15). Each slot has up to 5 items.
+  - **"Resto Druid (ConquestCapped pre-raid)"**: S is the guide's Pre-Raid BiS, A its realistic pick (or the next option), B and C its other options in the guide's order. It has no Hyjal Summit, Barrow Deeps or Onyxia loot and no Tier 1 tokens. Examples: Living Crown, Dragon's Eye, Embrace of the Wind Serpent, Caretaker's Cord, Mindtap Talisman or Darkmoon Card: Blue Dragon, Serenity Field, Gift of the Elven Magi with Penelope's Rose, and four or six Feralheart pieces.
+  - **"Resto Druid (ConquestCapped raid)"**: the guide's Phase 1 raid BiS, such as Gallowsbough, Hands of the Ancestors and the Tier 1 Grovekeeper Raiment from the Warden tokens, then the other raid drops.
+  - A Druid whose talents are in the Restoration tree gets the pre-raid list as its shown list. It takes over from the Balance list that a new Druid gets first, and the raid list counts for it too (tooltips, raid pop-up). A Balance or Feral Druid gets neither list. If TierList cannot read your talents, `/tl spec restoration` sets the tree by hand.
+  - Idol of Swiftness and the crafted Grovekeeper Legguards, Handguards and Boots are in the pre-raid list, because they are sold on the Auction House. Their note says that the recipe needs Malleable Essence of Nature, which only comes from disenchanting Hyjal Summit and Barrow Deeps loot.
+  - Where the guide gives stat numbers for raid items that differ from the item data, the note leaves them out. The tooltip shows the real stats.
+- **Enchants for both lists**, from the guide's enchant page (by Sibop):
+  - Arcanum of Focus on head and legs, Lesser Arcanum of Voracity (Spirit) as the cheaper choice.
+  - Healing Power on the necklace and the bracers.
+  - Major Intellect on the chest, Minor Haste on the gloves, Spirit on the boots, Excellent Spirit on the off hand.
+  - Insight on a one-hander, Mighty Healing Power on a staff.
+  - Subtlety, Boots - Speed and Mighty Spirit are in the hover as alternatives.
+- The raid items of the Resto Druid lists now show their boss in tooltips, for example "Khalith the Dreadspinner - The Barrow Deeps".
+
 ## 0.18.3
 
 - **Smooth scrolling in the list window.** One notch of the mouse wheel used to jump half the window (about six rows) at once. Now each notch moves about two rows and the list glides there. Quick notches add up, so you still get through a long list fast. Dragging the scroll bar works as before.
