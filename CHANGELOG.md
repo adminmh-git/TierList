@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.20.0
+
+- **New: two Combat Rogue lists** from MythicSim's Combat Rogue BiS page (sim of December 27, which MythicSim marks as provisional), with all its alternatives for armor, jewelry, trinkets and weapons.
+  - **"Combat Rogue (MythicSim pre-raid)"**: dungeons, quests, crafting, reputation and vendors. S is the best-in-slot set, for example Ironfoe with Felstriker, Darkmantle, Devilsaur and Heart of Wyrmthalak.
+  - **"Combat Rogue (MythicSim raid)"**: Hyjal Summit, The Barrow Deeps and Onyxia, for example Deathbringer with Rumination and Tier 1 Grimstitch, plus the pre-raid items that stay good.
+  - Tiers follow the simmed DPS loss when only that item is swapped: A up to 1%, B up to 2%, C more. The note of each item has the exact number, what it does in the other hand, set bonus values and whether MythicSim has not confirmed the drop yet.
+  - Grimstitch pieces name their token ("... of the Sentinel") in the note.
+  - Battleground reputation gear is only added for your own faction.
+  - A Rogue in the Combat tree gets the pre-raid list as its shown list from level 58, unless it already uses another list. The raid list then counts for it too.
+- **New: Pre-Raid / Raid buttons** next to "All items". They switch between the two lists of a build and show up for the Combat Rogue, Resto Druid and Arcane/Fire Mage lists. They only change what the window shows. "Use for ..." at the bottom still decides per list whether it counts for your character.
+- **Enchants for both Rogue lists**, from the same page. The cheaper options next to them are TierList's own picks.
+- Seven items without a full source now name it, for example Felstriker and Eye of Rend (Blackrock Spire) and Tarnished Elven Ring (Dire Maul tribute chest).
+
 ## 0.19.0
 
 - **New: two Restoration Druid lists** from ConquestCapped's "WoW Forever Restoration Druid BiS" guide by Kir (updated December 15). Each slot has up to 5 items.

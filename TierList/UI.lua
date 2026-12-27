@@ -632,6 +632,21 @@ function UI:Create()
     end)
     Tip(scopeAll, "Search all items", "Search every WoW Forever item TierList knows, then add it with + (uses the tier picked at the bottom).")
     self.scopeList, self.scopeAll = scopeList, scopeAll
+    -- Pre-Raid / Raid (0.20.0): only for a list that has other phases (TL.PHASE_SETS), see UpdatePhases
+    self.phaseBtns = {}
+    for i = 1, 4 do
+        local b = Btn(lv, "", 60)
+        b:SetPoint("LEFT", i == 1 and scopeAll or self.phaseBtns[i - 1], "RIGHT", i == 1 and 12 or 2, 0)
+        b:SetScript("OnClick", function(self)
+            if self.listId then
+                TL:SetActiveList(self.listId)
+            end
+        end)
+        Tip(b, "Phase", "Switch between the lists of this build: what to get before raiding, and with raid loot. " ..
+            "This only changes what the window shows; \"Use for ...\" at the bottom decides per list whether it counts.")
+        b:Hide()
+        self.phaseBtns[i] = b
+    end
     -- list info right of the search (0.18.2): two lines that never wrap - "80 items - Mage" and the
     -- head of the build ("Level 60 Arcane/Fire Mage"), cut with "..." when too long. The long build
     -- texts of the ready-made lists used to wrap over the buttons and the first slot rows.
@@ -749,6 +764,29 @@ function UI:Create()
     self:UpdateTierPick()
     f:Hide()
     return f
+end
+
+-- The phase buttons for the shown list; the search box gives up some width for them (0.20.0)
+function UI:UpdatePhases(list)
+    local phases = TL:PhaseLists(list) or {}
+    local last = self.scopeAll
+    for i, b in ipairs(self.phaseBtns) do
+        local p = phases[i]
+        b:SetShown(p ~= nil)
+        b.listId = p and p.list.id
+        if p then
+            b:SetText(p.label)
+            b:SetWidth(24 + 6 * #p.label)
+            if p.list == list then
+                b:LockHighlight()
+            else
+                b:UnlockHighlight()
+            end
+            last = b
+        end
+    end
+    self.search:SetWidth(#phases > 0 and 150 or 250)
+    self.infoBox:SetPoint("LEFT", last, "RIGHT", 10, 0)
 end
 
 function UI:UpdateTierPick()
@@ -1171,6 +1209,7 @@ function UI:Refresh()
         self.useCheck:SetShown(list ~= nil)
         self.useCheck.label:SetText((used and "" or GREY) .. "Use for " .. TL:CharLabel(TL.charKey) .. (used and "" or "|r"))
     end
+    self:UpdatePhases(list)
     if self.scope == "all" then
         self.scopeAll:LockHighlight()
         self.scopeList:UnlockHighlight()

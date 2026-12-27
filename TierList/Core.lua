@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.19.0"
+TL.VERSION = "0.20.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -574,6 +574,36 @@ function TL:SetActiveList(id)
     self:Changed()
 end
 
+-- Lists of one build for different phases (0.20.0): the window shows a button per phase to switch between
+-- them. { seed id, label }, in phase order; a later phase is one more entry.
+TL.PHASE_SETS = {
+    { { "mythicsim-combat-rogue-preraid", "Pre-Raid" }, { "mythicsim-combat-rogue-raid", "Raid" } },
+    { { "conquestcapped-resto-druid-preraid", "Pre-Raid" }, { "conquestcapped-resto-druid-raid", "Raid" } },
+    { { "tierlist-mage-arcane-fire-preraid", "Pre-Raid" }, { "tierlist-mage-arcane-fire-raid", "Raid" } },
+}
+
+-- { { label = "Pre-Raid", list = <list> }, ... } for a list with other phases, else nil (also when the
+-- player deleted the others)
+function TL:PhaseLists(list)
+    if not list or not list.seedId then
+        return nil
+    end
+    for _, set in ipairs(self.PHASE_SETS) do
+        local out, mine = {}, false
+        for _, p in ipairs(set) do
+            local done = self.db.seedsDone and self.db.seedsDone[p[1]]
+            local l = done and self:GetList(done.list)
+            if l then
+                out[#out + 1] = { label = p[2], list = l }
+                mine = mine or l == list
+            end
+        end
+        if mine then
+            return #out > 1 and out or nil
+        end
+    end
+end
+
 -- Does this list count for the character (tooltips, NEED banner, dungeon pop-up)?
 function TL:UsesList(list, key)
     return list and list.chars and list.chars[key or self.charKey] and true or false
@@ -833,7 +863,12 @@ function TL:ApplySeeds()
         list.specSeeded = true
         for _, tier in ipairs(self.TIERS) do
             for _, id in ipairs(seed.tiers[tier] or {}) do
-                self:AddItem(list, id, tier)
+                -- 0.20.0: seed.slots = the hand a one-hander is listed for; seed.faction = gear only one faction
+                -- can buy, left out for the other one
+                local f = seed.faction and seed.faction[id]
+                if not f or not self.playerFaction or f == self.playerFaction then
+                    self:AddItem(list, id, tier, seed.slots and seed.slots[id])
+                end
                 local e = list.items[id]
                 if e and seed.notes and seed.notes[id] then
                     e.note = seed.notes[id]
