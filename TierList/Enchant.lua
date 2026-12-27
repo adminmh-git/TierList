@@ -15,7 +15,7 @@ function Enchant.ForList(list)
     if not list or not all then
         return nil
     end
-    return (list.seedId and all[list.seedId]) or (not list.seedId and list.note and all[list.note]) or nil
+    return list.seedId and all[list.seedId] or nil
 end
 
 function Enchant.ForSlot(list, slotKey)

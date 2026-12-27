@@ -11,7 +11,7 @@ local _, TL = ...
 local Spec = {}
 TL.Spec = Spec
 
--- talent tab -> tree key, in the game's tab order (GearQuest's spec ids)
+-- talent tab -> tree key, in the game's tab order
 Spec.TREES = {
     WARRIOR = { "arms", "fury", "protection" },
     PALADIN = { "holy", "protection", "retribution" },
@@ -52,7 +52,13 @@ function Spec.TreeOf(key)
     return key and (Spec.TREE_OF[key] or key)
 end
 
--- The choices for a list of this class: its three trees plus GearQuest's builds.
+-- builds a list can be for besides the three trees
+local BUILDS = {
+    PALADIN = { "shockadin" }, DRUID = { "bear" }, SHAMAN = { "enhancement_tank" },
+    MAGE = { "battlemage_frost", "battlemage_fire", "battlemage_arcane" },
+}
+
+-- The choices for a list of this class: its three trees plus those builds.
 function Spec.Options(class)
     local out, seen = {}, {}
     local function add(k)
@@ -64,7 +70,7 @@ function Spec.Options(class)
     for _, k in ipairs(Spec.TREES[class] or {}) do
         add(k)
     end
-    for _, k in ipairs(TL:PickSpecs(class)) do
+    for _, k in ipairs(BUILDS[class] or {}) do
         add(k)
     end
     return out

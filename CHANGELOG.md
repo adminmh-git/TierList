@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.22.0
+
+- **New way to pick a list.** The List menu is gone. Click a class icon at the top of the window, then a build: Rogue has Assassination, Combat and Subtlety. Builds your character uses have a check mark.
+- **Pre-raid and raid are one entry now.** The **Pre-Raid** and **Raid** buttons switch between them. If your character uses the build, tooltips, alerts and the dungeon pop-up follow the phase you switch to. Before, both lists counted at once. Leveling lists work the same way, with a button per level range.
+- **Only MythicSim lists are left**, next to TierList's own leveling lists. Removed: Grayston, Alacor, Jurdi, Jampanos, Wowhead, ConquestCapped, the wowsims example and TierList's Arcane/Fire Mage lists.
+  - Characters that used one of them now use MythicSim's list for that spec.
+  - Lists you made yourself stay as they are.
+  - A removed list that you had changed by hand is put aside. `/tl restore` brings it back as a list of your own.
+- **At level 58** the MythicSim list of your talent tree takes over from a leveling list.
+- **Removed: Fill and the Stat weights tab**, including GearQuest's rankings behind them. Items that Fill added to your lists stay.
+- New, Edit, Import and Export moved into the **Lists** button at the top right.
+- **Fixed:** the text in the search box no longer breaks into a second line.
+
 ## 0.21.0
 
 - **New: MythicSim lists for every class and build.** 75 ready-made lists for the 40 builds on MythicSim's WoW Forever BiS pages (sim of December 27, which MythicSim marks as provisional). Each has the best item and up to 5 alternatives per slot, weapons included.

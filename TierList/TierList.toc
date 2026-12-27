@@ -2,7 +2,7 @@
 ## Title: |cff33ff99TierList|r
 ## Notes: Your own S/A/B/C tier lists per gear slot, for any build and character. Shows where items drop, marks them in tooltips and tells you to roll Need. /tl
 ## Author: adminmh-git
-## Version: 0.21.0
+## Version: 0.22.0
 ## X-Website: https://github.com/adminmh-git/TierList
 ## SavedVariables: TierListDB
 ## OptionalDeps: EllesmereUI
@@ -18,28 +18,12 @@ Data\Items.lua
 Data\ItemsExtra.lua
 Data\ItemsExtraDruid.lua
 Data\ItemsExtraMythic.lua
-Data\Picks.lua
-Data\Seed.lua
-Data\SeedGrayston.lua
-Data\SeedAlacor.lua
-Data\SeedJurdi.lua
-Data\SeedConquestCapped.lua
-Data\SeedConquestCappedFeralTank.lua
-Data\SeedConquestCappedFeral.lua
-Data\SeedWowheadDisc.lua
-Data\SeedWowheadHolyPaladin.lua
-Data\SeedMobalyticsAoe.lua
-Data\SeedConquestCappedEnhancement.lua
-Data\SeedConquestCappedElemental.lua
-Data\SeedConquestCappedRestoShaman.lua
-Data\SeedConquestCappedRestoDruid.lua
 Data\SeedLevelingProtWarrior.lua
 Data\SeedMage.lua
 Data\SeedLevelingPriest.lua
 Data\MythicSim.lua
 MythicSim.lua
 Data\Enchants.lua
-Data\Weights.lua
 Core.lua
 Spec.lua
 Enchant.lua
@@ -48,6 +32,5 @@ Import.lua
 Tooltip.lua
 Alerts.lua
 UI.lua
-WeightsUI.lua
 Minimap.lua
 Version.lua

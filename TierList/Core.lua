@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.21.0"
+TL.VERSION = "0.22.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -133,6 +133,17 @@ function TL.ClassIcon(class, size)
     return string.format("|T%s:%d:%d:0:0:256:256:%d:%d:%d:%d|t", CLASS_ICON_TEX, size, size, px(c[1]), px(c[2]), px(c[3]), px(c[4]))
 end
 
+-- the same icon on a texture (the class buttons, 0.22.0)
+function TL.SetClassIcon(tex, class)
+    local c = (type(CLASS_ICON_TCOORDS) == "table" and CLASS_ICON_TCOORDS[class]) or CLASS_COORDS[class]
+    tex:SetTexture(CLASS_ICON_TEX)
+    if type(c) == "table" and #c >= 4 then
+        -- a little inside the round border of the art
+        local w, h = (c[2] - c[1]) * 0.08, (c[4] - c[3]) * 0.08
+        tex:SetTexCoord(c[1] + w, c[2] - w, c[3] + h, c[4] - h)
+    end
+end
+
 -- A list's name without the source in brackets (0.11.0): "Resto Shaman (ConquestCapped pre-raid)" ->
 -- "Resto Shaman". When another of `others` has the same short name the source stays, without
 -- "pre-raid": "Shockadin (Grayston)".
@@ -162,14 +173,6 @@ local DEFAULT_SETTINGS = {
     chat = true,          -- chat line with alerts and loot
     tooltip = true,       -- TierList lines in item tooltips (only lists the character uses, since 0.9.2)
     popup = true,         -- "drops here" pop-up when entering a dungeon or raid
-}
-
--- Fill from GearQuest: which sources and qualities count, how many places per slot.
-local DEFAULT_FILL = {
-    places = 10,
-    cats = { dungeon = true, raid = true, crafted = true, quest = true, vendor = true, world = true, pvp = false, other = false },
-    quality = { [2] = true, [3] = true, [4] = true },
-    replace = true,
 }
 
 -- ---------------------------------------------------------------------------
@@ -461,26 +464,6 @@ function TL:InitDB()
             db.settings[k] = v
         end
     end
-    local fill = db.settings.fill or {}
-    db.settings.fill = fill
-    for k, v in pairs(DEFAULT_FILL) do
-        if fill[k] == nil then
-            if type(v) == "table" then
-                fill[k] = {}
-                for kk, vv in pairs(v) do
-                    fill[k][kk] = vv
-                end
-            else
-                fill[k] = v
-            end
-        elseif type(v) == "table" then
-            for kk, vv in pairs(v) do
-                if fill[k][kk] == nil then
-                    fill[k][kk] = vv
-                end
-            end
-        end
-    end
     self.db = db
 end
 
@@ -563,7 +546,7 @@ function TL:GetActiveList()
 end
 
 -- The active list is the one shown in the window (and the target of /tl add). Showing a list does NOT
--- make it count for the character any more (0.9.1): that is list.chars, ticked in the List menu, the
+-- make it count for the character any more (0.9.1): that is list.chars, ticked with the
 -- "Use for" box in the window or the Edit dialog.
 function TL:SetActiveList(id)
     local list = self:GetList(id)
@@ -574,12 +557,25 @@ function TL:SetActiveList(id)
     self:Changed()
 end
 
--- Lists of one build for different phases (0.20.0): the window shows a button per phase to switch between
--- them. { seed id, label }, in phase order; a later phase is one more entry.
--- MythicSim.lua (loaded before) puts its builds in.
+-- One build = one entry in the window (0.22.0), its phases are lists of their own that the phase buttons switch
+-- between (0.20.0). MythicSim.lua (loaded before) puts its builds in; these are TierList's leveling lists. A set is
+-- { key, class, label, spec, main, leveling, { seed id, phase label }, ... } in phase order.
 TL.PHASE_SETS = TL.PHASE_SETS or {}
-table.insert(TL.PHASE_SETS, { { "conquestcapped-resto-druid-preraid", "Pre-Raid" }, { "conquestcapped-resto-druid-raid", "Raid" } })
-table.insert(TL.PHASE_SETS, { { "tierlist-mage-arcane-fire-preraid", "Pre-Raid" }, { "tierlist-mage-arcane-fire-raid", "Raid" } })
+for _, set in ipairs({
+    { key = "arcane-leveling", class = "MAGE", label = "Arcane leveling", leveling = true,
+      { "tierlist-mage-arcane-leveling", "1-57" } },
+    { key = "shadow-leveling", class = "PRIEST", label = "Shadow leveling", leveling = true,
+      { "tierlist-shadow-priest-leveling-1", "1-20" }, { "tierlist-shadow-priest-leveling-21", "21-40" },
+      { "tierlist-shadow-priest-leveling-41", "41-60" } },
+    { key = "heal-leveling", class = "PRIEST", label = "Heal leveling", leveling = true,
+      { "tierlist-heal-priest-leveling-1", "1-20" }, { "tierlist-heal-priest-leveling-21", "21-40" },
+      { "tierlist-heal-priest-leveling-41", "41-60" } },
+    { key = "prot-leveling", class = "WARRIOR", label = "Protection leveling", leveling = true,
+      { "tierlist-prot-warrior-leveling-1", "1-20" }, { "tierlist-prot-warrior-leveling-21", "21-40" },
+      { "tierlist-prot-warrior-leveling-41", "41-60" } },
+}) do
+    table.insert(TL.PHASE_SETS, set)
+end
 
 function TL.IsMythic(list)
     return list and list.seedId and list.seedId:find("^mythicsim%-") ~= nil or false
@@ -593,26 +589,153 @@ function TL:EntryNote(list, id, e)
     return e and list and TL.MythicNote and TL.MythicNote(list.seedId, id) or nil
 end
 
--- { { label = "Pre-Raid", list = <list> }, ... } for a list with other phases, else nil (also when the
--- player deleted the others)
-function TL:PhaseLists(list)
+-- The lists of a set that exist: { { label = "Pre-Raid", list = <list>, seedId = ... }, ... }
+function TL:SetPhases(set)
+    local out = {}
+    for _, p in ipairs(set) do
+        local done = self.db.seedsDone and self.db.seedsDone[p[1]]
+        local l = done and self:GetList(done.list)
+        if l then
+            out[#out + 1] = { label = p[2], list = l, seedId = p[1] }
+        end
+    end
+    return out
+end
+
+-- The set a list belongs to and its phases; nil for a list of your own
+function TL:SetOf(list)
     if not list or not list.seedId then
         return nil
     end
     for _, set in ipairs(self.PHASE_SETS) do
-        local out, mine = {}, false
         for _, p in ipairs(set) do
-            local done = self.db.seedsDone and self.db.seedsDone[p[1]]
-            local l = done and self:GetList(done.list)
-            if l then
-                out[#out + 1] = { label = p[2], list = l }
-                mine = mine or l == list
+            if p[1] == list.seedId then
+                return set, self:SetPhases(set)
             end
         end
-        if mine then
-            return #out > 1 and out or nil
+    end
+end
+
+-- The phases of a list's build, nil when there is only the one (also when the player deleted the others)
+function TL:PhaseLists(list)
+    local _, phases = self:SetOf(list)
+    return phases and #phases > 1 and phases or nil
+end
+
+-- What the window offers for a class (0.22.0): one entry per build, { label, phases = { { label, list } } }.
+-- Ready-made builds in their own order, leveling lists after them, then your own lists (also those for any class).
+function TL:Builds(class)
+    local out, seen = {}, {}
+    for _, set in ipairs(self.PHASE_SETS) do
+        if set.class == class then
+            local phases = self:SetPhases(set)
+            for _, p in ipairs(phases) do
+                seen[p.list.id] = true
+            end
+            if #phases > 0 then
+                out[#out + 1] = { label = set.label, set = set, phases = phases }
+            end
         end
     end
+    for _, l in ipairs(self:SortedLists()) do
+        if not seen[l.id] and (l.class == class or not l.class) then
+            out[#out + 1] = { label = l.name, phases = { { list = l } } }
+        end
+    end
+    return out
+end
+
+function TL:BuildHas(build, list)
+    for _, p in ipairs(build.phases) do
+        if p.list == list then
+            return true
+        end
+    end
+    return false
+end
+
+-- The list of a build this character uses, if any
+function TL:BuildUsed(build)
+    for _, p in ipairs(build.phases) do
+        if self:UsesList(p.list) then
+            return p.list
+        end
+    end
+end
+
+-- Which phase a click on a build shows: the one the character uses, the leveling list for its level, else the
+-- phase picked last (Pre-Raid until Raid is clicked).
+function TL:BuildPhase(build)
+    local used = self:BuildUsed(build)
+    if used then
+        return used
+    end
+    local leveling = build.set and build.set.leveling
+    for _, p in ipairs(build.phases) do
+        if leveling then
+            for _, seed in ipairs(self.Seeds) do
+                if seed.id == p.seedId and self:SeedLevelReady(seed) then
+                    return p.list
+                end
+            end
+        elseif p.label and p.label == self.db.window.phase then
+            return p.list
+        end
+    end
+    return build.phases[1].list
+end
+
+-- Shows a build. A character that uses no list yet uses the first one of its class that it picks.
+function TL:ShowBuild(build)
+    local list = self:BuildPhase(build)
+    if (not list.class or list.class == self.playerClass) and #self:ListsForChar() == 0 then
+        list.chars[self.charKey] = true
+    end
+    self:SetActiveList(list.id)
+    return list
+end
+
+-- The build a click on a class icon shows: one the character uses, for its own class the one of its talent
+-- tree, else the first.
+function TL:DefaultBuild(class)
+    local builds = self:Builds(class)
+    local tree = class == self.playerClass and self.Spec and self.Spec.Current()
+    local best, bestScore
+    for _, b in ipairs(builds) do
+        local used = self:BuildUsed(b)
+        local spec = (used and used.spec) or (b.set and b.set.main and b.set.spec)
+        local score = (used and 2 or 0) + (tree and spec and self.Spec.TreeOf(spec) == tree and 1 or 0)
+        if not best or score > bestScore then
+            best, bestScore = b, score
+        end
+    end
+    return best
+end
+
+-- Only one phase of a build counts for a character: takes the others off it
+function TL:OnlyPhase(list, key)
+    for _, p in ipairs(self:PhaseLists(list) or {}) do
+        if p.list ~= list then
+            p.list.chars[key or self.charKey] = nil
+        end
+    end
+end
+
+-- The phase buttons: shows that phase, and when the character uses the build, it uses this phase from now on.
+function TL:SetPhase(list)
+    local set, phases = self:SetOf(list)
+    for _, p in ipairs(phases or {}) do
+        if self:UsesList(p.list) then
+            list.chars[self.charKey] = true
+        end
+        if p.list == list and not set.leveling then
+            self.db.window.phase = p.label
+        end
+    end
+    if self:UsesList(list) then
+        self:OnlyPhase(list)
+    end
+    self:SetActiveList(list.id)
 end
 
 -- Does this list count for the character (tooltips, NEED banner, dungeon pop-up)?
@@ -626,6 +749,9 @@ function TL:SetListUsed(list, on, key)
     end
     list.chars = list.chars or {}
     list.chars[key or self.charKey] = on and true or nil
+    if on then
+        self:OnlyPhase(list, key)
+    end
     self:Changed()
 end
 
@@ -756,13 +882,13 @@ function TL:FixShownLists()
     if #removed > 0 then
         TL.Print("opening a list no longer makes it count for a character. Taken off " ..
             self:CharLabel(self.charKey) .. " (other class): " .. table.concat(removed, ", ") ..
-            ". Tick lists in the List menu to use them.")
+            ". Open a list and tick \"Use for\" to use it.")
     end
 end
 
 -- Seeds with activate = "spec" (0.9.8, the three Shaman lists: one per talent tree) wait until the talents
 -- are readable (about 2 s after login, Spec.Recheck runs ApplySeeds again); then only the list of the
--- character's tree becomes its active list, the others stay in the List menu.
+-- character's tree becomes its active list, the others wait in the window.
 -- 0.19.0: assign = "spec" (the Resto Druid raid list) waits the same way, so the list counts only for a
 -- character in its tree and not for every character of the class.
 function TL:SpecSeedReady(seed)
@@ -792,12 +918,6 @@ function TL:SeedLevelReady(seed)
     end
     local l = self:PlayerLevel()
     return l ~= nil and (not seed.minLevel or l >= seed.minLevel) and (not seed.maxLevel or l <= seed.maxLevel)
-end
-
--- seed.with (0.21.0): this list only counts once that other seed's list counts for the character
-function TL:SeedWithReady(seed)
-    local done = seed.with and self.db.seedsDone[seed.with]
-    return not seed.with or self:UsesList(done and self:GetList(done.list))
 end
 
 -- seed ids of the lists EnsureActive must not hand out on its own (see SpecSeedReady; since 0.12.0 also
@@ -830,48 +950,145 @@ function TL.SeedReplaces(seed, seedId)
     return r == seedId
 end
 
--- 0.18.0: seeds that left the addon. The five Mage lists of 0.10.0-0.16.0 (Arcane Leveling 12-40 / 27-45, Frost
--- Leveling 1-20 / 21-40 / 41-60) were too many and had nothing for an Arcane Mage past 45; "Arcane Leveling 1-57"
--- and "Arcane/Fire 60" replace them. Each old list is deleted once; a character that showed it gets the new list
--- through the new seeds' own activation (level range + talent tree).
+-- Seeds that left the addon -> the seed that takes their place, false = none. Each old list is deleted once; who
+-- used or showed it uses or shows the new one.
+-- 0.22.0: only MythicSim's lists are left, next to TierList's own leveling lists and your own.
 TL.RETIRED_SEEDS = {
-    "tierlist-arcane-mage-leveling", "tierlist-arcane-mage-leveling-27", "tierlist-frost-mage-leveling-1",
-    "tierlist-frost-mage-leveling-21", "tierlist-frost-mage-leveling-41",
-    -- 0.18.1: "Arcane/Fire 60" had raid loot in it; "Arcane/Fire Pre-Raid" (shown) + "Arcane/Fire Raid" (counts) now
-    "tierlist-mage-arcane-fire-60",
+    ["tierlist-arcane-mage-leveling"] = false, ["tierlist-arcane-mage-leveling-27"] = false,
+    ["tierlist-frost-mage-leveling-1"] = false, ["tierlist-frost-mage-leveling-21"] = false,
+    ["tierlist-frost-mage-leveling-41"] = false, ["tierlist-mage-arcane-fire-60"] = false,
+    ["tierlist-mage-arcane-fire-preraid"] = "mythicsim-arcane-mage-preraid",
+    ["tierlist-mage-arcane-fire-raid"] = "mythicsim-arcane-mage-raid",
+    ["grayston-2h-shockadin-p1"] = "mythicsim-shockadin-paladin-preraid",
+    ["alacor-shockadin-preraid-2h"] = "mythicsim-shockadin-paladin-preraid",
+    ["jurdi-prot-preraid"] = "mythicsim-protection-paladin-preraid",
+    ["mobalytics-paladin-aoe-farm"] = "mythicsim-protection-paladin-preraid",
+    ["wowhead-holy-paladin-preraid"] = "mythicsim-holy-paladin-preraid",
+    ["wowhead-disc-preraid"] = "mythicsim-discipline-priest-preraid",
+    ["conquestcapped-balance-preraid"] = "mythicsim-balance-druid-preraid",
+    ["conquestcapped-feral-tank-preraid"] = "mythicsim-feral-bear-druid-preraid",
+    ["conquestcapped-feral-preraid"] = "mythicsim-feral-druid-preraid",
+    ["conquestcapped-resto-druid-preraid"] = "mythicsim-restoration-druid-preraid",
+    ["conquestcapped-resto-druid-raid"] = "mythicsim-restoration-druid-preraid", -- MythicSim has no raid list for healers
+    ["conquestcapped-enhancement-preraid"] = "mythicsim-enhancement-shaman-preraid",
+    ["conquestcapped-elemental-preraid"] = "mythicsim-elemental-shaman-preraid",
+    ["conquestcapped-resto-shaman-preraid"] = "mythicsim-restoration-shaman-preraid",
 }
+-- the 0.1.0 list has no seed id, only this note
+local WOWSIMS_NOTE = "wowsims/forever holy_shock.gear.siml, 2026-11-25"
 
+-- Deletes the lists of seeds that are gone. Runs after the new lists were made. A list that was changed by hand
+-- is put aside (db.oldLists): /tl restore brings it back as a list of your own.
 function TL:RetireSeeds()
-    self.db.retired = self.db.retired or {}
-    local gone = {}
-    for _, rid in ipairs(self.RETIRED_SEEDS) do
-        if not self.db.retired[rid] then
-            self.db.retired[rid] = true
-            local done = self.db.seedsDone and self.db.seedsDone[rid]
-            local list = done and self.db.lists[done.list]
+    local db = self.db
+    db.retired = db.retired or {}
+    local gone, kept = {}, 0
+    local function retire(list, target)
+        db.lists[list.id] = nil
+        for key in pairs(list.chars or {}) do
+            if target then
+                target.chars[key] = true
+            end
+        end
+        for key, lid in pairs(db.active) do
+            if lid == list.id then
+                db.active[key] = target and target.id or nil
+            end
+        end
+        if (list.modified or 0) - (list.created or 0) > 60 then
+            db.oldLists = db.oldLists or {}
+            table.insert(db.oldLists, list)
+            kept = kept + 1
+        end
+        gone[#gone + 1] = tostring(list.name)
+    end
+    local function made(seedId)
+        local done = seedId and db.seedsDone and db.seedsDone[seedId]
+        return done and db.lists[done.list]
+    end
+    for rid, to in pairs(self.RETIRED_SEEDS) do
+        if not db.retired[rid] then
+            db.retired[rid] = true
+            local list = made(rid)
             if list and list.seedId == rid then
-                self.db.lists[list.id] = nil
-                for key, lid in pairs(self.db.active) do
-                    if lid == list.id then
-                        self.db.active[key] = nil
-                    end
-                end
-                gone[#gone + 1] = "\"" .. tostring(list.name) .. "\""
+                retire(list, made(to))
+            end
+        end
+    end
+    if not db.retired.wowsims and self.RETIRED_SEEDS["grayston-2h-shockadin-p1"] then
+        db.retired.wowsims = true
+        for _, l in ipairs(self:SortedLists()) do
+            if not l.seedId and l.note == WOWSIMS_NOTE then
+                retire(l, made("mythicsim-shockadin-paladin-preraid"))
             end
         end
     end
     if #gone > 0 then
-        TL.Print("removed the old Mage lists " .. table.concat(gone, ", ") .. ": the Mage lists are now \"Arcane " ..
-            "Leveling 1-57\", \"Arcane/Fire Pre-Raid\" and \"Arcane/Fire Raid\".")
+        table.sort(gone)
+        TL.Print("removed these old lists: " .. table.concat(gone, ", ") .. ". The ready-made lists now come " ..
+            "from MythicSim; characters that used an old one use MythicSim's list of that spec." ..
+            (kept > 0 and (" " .. kept .. " of them had changes of yours: /tl restore brings those back.") or ""))
     end
     return #gone
+end
+
+-- /tl restore: the put aside lists come back as lists of your own, used by nobody
+function TL:RestoreOldLists()
+    local names = {}
+    for _, l in ipairs(self.db.oldLists or {}) do
+        local id = self.db.nextId
+        self.db.nextId = id + 1
+        l.id, l.seedId, l.chars = id, nil, {}
+        self.db.lists[id] = l
+        names[#names + 1] = "\"" .. self:ListName(l) .. "\""
+    end
+    self.db.oldLists = nil
+    TL.Print(#names > 0 and ("back as lists of your own: " .. table.concat(names, ", ") .. ".") or "no old lists to bring back.")
+    self:Changed()
+    return #names
+end
+
+-- 0.22.0, once: MythicSim's lists got shorter names, one phase of a build counts per character (0.21.0 let the
+-- raid list count next to the pre-raid list), and nothing is marked as a GearQuest pick any more.
+function TL:MergePhases()
+    local db = self.db
+    if db.phasesMerged then
+        return
+    end
+    db.phasesMerged = true
+    db.settings.fill = nil
+    for _, l in pairs(db.lists) do
+        l.fill, l.seedFilled = nil, nil
+        for _, e in pairs(l.items) do
+            e.src, e.score = nil, nil
+        end
+        if TL.IsMythic(l) then
+            l.name = l.name:gsub(" %(MythicSim ([%a%-]+)%)$", " (%1)")
+            local done = db.seedsDone[l.seedId]
+            if done then
+                done.chars = nil -- a leveling character at 58+ can still get its MythicSim list
+            end
+        end
+    end
+    for key in pairs(db.chars) do
+        for _, set in ipairs(self.PHASE_SETS) do
+            local keep
+            for _, p in ipairs(self:SetPhases(set)) do
+                if self:UsesList(p.list, key) and (not keep or db.active[key] == p.list.id) then
+                    keep = p.list
+                end
+            end
+            if keep then
+                self:OnlyPhase(keep, key)
+            end
+        end
+    end
 end
 
 function TL:ApplySeeds()
     if not self.Seeds then
         return
     end
-    self:RetireSeeds()
     local function create(seed)
         local list = self:CreateList(seed.name, seed.class, seed.build)
         list.note = seed.source
@@ -894,16 +1111,7 @@ function TL:ApplySeeds()
         end
         return list
     end
-    -- seeds without an id: the 0.1.0 set, created once together
-    if not self.db.seeded then
-        for _, seed in ipairs(self.Seeds) do
-            if not seed.id then
-                create(seed)
-            end
-        end
-        self.db.seeded = 1
-    end
-    -- seeds with an id (added later, e.g. Grayston's list in 0.6.0): created once each
+    -- created once each
     self.db.seedsDone = self.db.seedsDone or {}
     local quiet = 0
     for _, seed in ipairs(self.Seeds) do
@@ -915,12 +1123,16 @@ function TL:ApplySeeds()
                 TL.Print("new list \"" .. TL.ClassText(seed.class, seed.name) .. "\" (" .. TL.ShortBuild(seed.build) .. ").")
             end
         end
+    end
+    self:RetireSeeds()
+    self:MergePhases()
+    for _, seed in ipairs(self.Seeds) do
         -- once per character of the seed's class: make it the active list if that character still
         -- uses an older seed list (or none); switching back later is respected
         local done = seed.id and self.db.seedsDone[seed.id]
         local list = done and self:GetList(done.list)
         if list and (seed.activate or seed.assign) and seed.class == self.playerClass and self:SpecSeedReady(seed)
-            and self:SeedLevelReady(seed) and self:SeedWithReady(seed) then
+            and self:SeedLevelReady(seed) then
             done.chars = done.chars or {}
             if not done.chars[self.charKey] then
                 done.chars[self.charKey] = true
@@ -940,10 +1152,10 @@ function TL:ApplySeeds()
                     end
                     TL.Print("\"" .. TL:ListName(list) .. "\" now counts for this character too (" ..
                         TL.Spec.Label(list.spec) .. "; Edit removes it).")
-                elseif not cur or (not seed.manual and cur.note and cur.note ~= list.note and not cur.seedId and cur.note:find("wowsims", 1, true)) then
+                elseif not cur then
                     list.chars[self.charKey] = true
                     self.db.active[self.charKey] = list.id
-                    TL.Print("active list is now \"" .. TL:ListName(list) .. "\"" .. (cur and (" (was \"" .. TL:ListName(cur) .. "\", still there)") or "") .. ".")
+                    TL.Print("active list is now \"" .. TL:ListName(list) .. "\".")
                 elseif TL.SeedReplaces(seed, cur.seedId) then
                     -- 0.12.0: the next leveling list takes over from the one it follows (shown list only;
                     -- a list the player picked by hand stays). The old one no longer counts for the character.
@@ -951,13 +1163,13 @@ function TL:ApplySeeds()
                     list.chars[self.charKey] = true
                     self.db.active[self.charKey] = list.id
                     TL.Print("active list is now \"" .. TL:ListName(list) .. "\" (level " .. tostring(self:PlayerLevel()) ..
-                        "); \"" .. TL:ListName(cur) .. "\" no longer counts for this character - tick it in the List menu to use it again.")
+                        "); \"" .. TL:ListName(cur) .. "\" no longer counts for this character - open it and tick \"Use for\" to use it again.")
                 end
             end
         end
     end
     if quiet > 0 then
-        TL.Print(quiet .. " new MythicSim lists, for every class and build: see the List menu, sorted by class.")
+        TL.Print(quiet .. " new MythicSim lists, for every class and build: /tl, then click a class and a build.")
     end
     -- Items added to a seed later (seed.version, seed.added[version] = { ids }) go into the list made
     -- from an older version once; items the player removed before are not touched.
@@ -997,26 +1209,10 @@ function TL:ApplySeeds()
         if seed.spec then
             local done = seed.id and self.db.seedsDone[seed.id]
             for _, list in pairs(self.db.lists) do
-                if not list.specSeeded and ((done and list.id == done.list) or (not seed.id and list.note == seed.source)) then
+                if not list.specSeeded and done and list.id == done.list then
                     list.specSeeded = true
                     if list.spec == nil then
                         list.spec = seed.spec
-                    end
-                end
-            end
-        end
-    end
-    -- Seed lists get GearQuest's other picks once (added in 0.2.0, also for lists seeded by 0.1.0).
-    -- Runs on a character of the list's class, so the faction-specific picks fit.
-    for _, seed in ipairs(self.Seeds) do
-        if seed.fill and seed.class == self.playerClass then
-            for _, list in pairs(self.db.lists) do
-                if list.note == seed.source and not list.seedFilled then
-                    list.seedFilled = true
-                    local n = self:FillFromPicks(list, seed.fill)
-                    if n > 0 then
-                        TL.Print(string.format("added %d GearQuest picks (%s) to \"%s\". /tl unfill removes them.",
-                            n, seed.fill, TL:ListName(list)))
                     end
                 end
             end
@@ -1051,7 +1247,6 @@ function TL:AddItem(list, id, tier, slotOverride)
         e.slot = slotOverride or e.slot
         local slotKey = self:SlotKeyFor(id, e)
         e.tier = tier
-        e.src = nil -- your choice now, no longer a GearQuest fill
         e.order = NextOrder(self, list, slotKey, tier)
         list.modified = time()
         return "changed"
@@ -1083,217 +1278,10 @@ function TL:Undo()
         TL.Print("nothing to undo.")
         return
     end
-    if u.bulk then
-        local n = 0
-        for id, e in pairs(u.bulk) do
-            list.items[id] = e
-            n = n + 1
-        end
-        TL.Print("restored " .. n .. " items to " .. TL:ListName(list) .. ".")
-    else
-        list.items[u.id] = u.entry
-        TL.Print("restored " .. self:ColoredName(u.id) .. " to " .. TL:ListName(list) .. ".")
-    end
+    list.items[u.id] = u.entry
+    TL.Print("restored " .. self:ColoredName(u.id) .. " to " .. TL:ListName(list) .. ".")
     self.undo = nil
     self:Changed()
-end
-
--- ---------------------------------------------------------------------------
--- GearQuest picks (Data\Picks.lua): GearQuest Forever's ranked items per class,
--- spec and slot at level 60. "Fill" adds them below what a list already has.
--- ---------------------------------------------------------------------------
--- Where an item comes from, for the fill filters (order = order in the Fill dialog).
-TL.SOURCE_CATS = {
-    { key = "dungeon", label = "Dungeons" },
-    { key = "raid", label = "Raids" },
-    { key = "crafted", label = "Crafted" },
-    { key = "quest", label = "Quests" },
-    { key = "vendor", label = "Vendors" },
-    { key = "world", label = "World drops, rares" },
-    { key = "pvp", label = "PvP (Honor)" },
-    { key = "other", label = "Unknown source" },
-}
-TL.FILL_QUALITIES = {
-    { q = 2, label = "Green" },
-    { q = 3, label = "Blue" },
-    { q = 4, label = "Epic" },
-}
-
-function TL:SourceCategory(id)
-    local d = self.ItemDB and self.ItemDB[id]
-    if not d then
-        return "other"
-    end
-    if d[10] then
-        return "pvp"
-    end
-    local kind, zone = d[5], d[6]
-    if kind == "B" or kind == "T" then
-        local k = zone and self.InstanceKind and self.InstanceKind[zone]
-        if k == "raid" or k == "dungeon" then
-            return k
-        end
-        return zone and "world" or "other" -- world bosses, open-world drops
-    elseif kind == "P" then
-        return "crafted"
-    elseif kind == "Q" then
-        return "quest"
-    elseif kind == "V" then
-        return d[7] and "vendor" or "other" -- no known seller (e.g. the ilvl-98 "Inquisition" pieces)
-    elseif kind == "W" or kind == "R" or kind == "O" or kind == "C" or kind == "F" then
-        return "world"
-    end
-    return "other"
-end
-
-function TL:FillSettings()
-    return self.db.settings.fill
-end
-
--- Does an item pass the fill filters? opts = { cats = {...}, quality = {...} }
-function TL:PassesFill(id, opts)
-    if not opts.cats[self:SourceCategory(id)] then
-        return false
-    end
-    local d = self.ItemDB and self.ItemDB[id]
-    local q = d and d[2]
-    if not q then
-        local _, iq = self:ItemBasics(id)
-        q = iq
-    end
-    if q then
-        q = math.max(2, math.min(4, q)) -- white counts as green, legendary as epic
-        return opts.quality[q] and true or false
-    end
-    return true
-end
-
-function TL:PickSpecs(class)
-    local c = self.Picks and class and self.Picks[class]
-    return c and c.specs or {}
-end
-
-function TL:PicksFor(class, spec, slotKey, faction)
-    local c = self.Picks and class and self.Picks[class]
-    local s = c and spec and c[spec]
-    if not s then
-        return nil
-    end
-    local own = faction and s[faction]
-    return (own and own[slotKey]) or s[slotKey]
-end
-
--- The faction a list is for: its characters' faction, else the player's.
-function TL:ListFaction(list)
-    for key in pairs(list.chars or {}) do
-        local c = self.db.chars[key]
-        if c and c.faction then
-            return c.faction
-        end
-    end
-    return self.playerFaction
-end
-
--- Tier from the place among the items that pass the filters: first 30 % A, next 30 % B, rest C.
-local function FillTier(place, limit)
-    if place <= math.ceil(limit * 0.3) then
-        return "A"
-    elseif place <= math.ceil(limit * 0.6) then
-        return "B"
-    end
-    return "C"
-end
-
--- Adds GearQuest's picks for `spec` to the list, best first, only items that pass the filters.
--- opts (all optional, defaults from /tl Fill settings): places, cats, quality, replace.
--- Items already listed keep their tier. A slot without an S item gets the first pick as S.
--- A list whose best main hand is two-handed only gets two-handers and no off hands.
--- replace = remove earlier GearQuest picks of this list first.
--- Returns the number of added items (+ removed count), or nil + message.
-function TL:FillFromPicks(list, spec, opts)
-    if type(opts) == "number" then
-        opts = { places = opts }
-    end
-    opts = opts or {}
-    local class = list.class or self.playerClass
-    if not (self.Picks and self.Picks[class] and self.Picks[class][spec]) then
-        return nil, "no GearQuest picks for " .. tostring(class) .. " / " .. tostring(spec) .. "."
-    end
-    local f = self:FillSettings()
-    local filter = { cats = opts.cats or f.cats, quality = opts.quality or f.quality }
-    local places = math.max(1, math.min(40, tonumber(opts.places) or f.places or 10))
-    local removed = 0
-    if opts.replace then
-        for id, e in pairs(list.items) do
-            if e.src == "gq" then
-                list.items[id] = nil
-                removed = removed + 1
-            end
-        end
-    end
-    local faction = self:ListFaction(list)
-    local mh = self:SlotItems(list, "MAINHAND")[1]
-    local twoHand = mh and self:EquipLoc(mh.id) == "INVTYPE_2HWEAPON"
-    local added = 0
-    for _, slot in ipairs(TL.SLOTS) do
-        local picks = self:PicksFor(class, spec, slot.key, faction)
-        if picks and not (twoHand and slot.key == "OFFHAND") then
-            local limit = (#slot.inv > 1) and math.floor(places * 1.4 + 0.5) or places
-            local hasS = false
-            for _, row in ipairs(self:SlotItems(list, slot.key)) do
-                if row.e.tier == "S" then
-                    hasS = true
-                end
-            end
-            local place = 0
-            for i = 1, #picks, 2 do
-                local id, score = picks[i], picks[i + 1]
-                if not (twoHand and slot.key == "MAINHAND" and self:EquipLoc(id) ~= "INVTYPE_2HWEAPON")
-                    and self:PassesFill(id, filter) then
-                    place = place + 1
-                    if place > limit then
-                        break
-                    end
-                    if not self:Entry(list, id) then
-                        local tier = FillTier(place, limit)
-                        if not hasS then
-                            tier, hasS = "S", true
-                        end
-                        local over = (self:DefaultSlotKey(id) ~= slot.key) and slot.key or nil
-                        if self:AddItem(list, id, tier, over) == "added" then
-                            local e = list.items[id]
-                            e.src, e.score = "gq", score
-                            added = added + 1
-                        end
-                    end
-                end
-            end
-        end
-    end
-    list.fill = { spec = spec, faction = faction, at = time() }
-    list.modified = time()
-    self:Changed()
-    return added, removed
-end
-
--- Removes the items a fill added (not ones you re-tiered or moved since). /tl undo brings them back.
-function TL:RemoveFilled(list)
-    local removed, n = {}, 0
-    for id, e in pairs(list.items) do
-        if e.src == "gq" then
-            removed[id] = e
-            n = n + 1
-        end
-    end
-    for id in pairs(removed) do
-        list.items[id] = nil
-    end
-    if n > 0 then
-        self.undo = { listId = list.id, bulk = removed }
-        list.modified = time()
-        self:Changed()
-    end
-    return n
 end
 
 -- "shock" -> "shockadin"; exact name first, then prefix.
@@ -1312,16 +1300,6 @@ function TL:MatchSpec(specs, word)
             return s
         end
     end
-end
-
-function TL:CountFilled(list)
-    local n = 0
-    for _, e in pairs(list.items) do
-        if e.src == "gq" then
-            n = n + 1
-        end
-    end
-    return n
 end
 
 function TL:SetItemSlot(list, id, slotKey)
@@ -1390,7 +1368,6 @@ function TL:MoveItem(list, id, delta)
     if other.e.tier ~= e.tier then
         e.tier = other.e.tier
     end
-    e.src = nil
     -- renumber the tier so the swap is exact
     table.remove(rows, pos)
     table.insert(rows, pos + delta, { id = id, e = e })
@@ -2071,9 +2048,8 @@ local function Help()
         "/tl import, /tl export - share lists, import wowsims / text",
         "/tl lists - show your lists, /tl use <name> - switch list",
         "/tl undo - bring back the last removed item(s)",
-        "/tl fill <spec> [count] - add GearQuest's level-60 picks per slot, /tl unfill - remove them",
         "/tl spec - your talent tree and which lists are main spec / offspec; /tl spec <name> | auto",
-        "/tl weights - stat weights and stat priorities of every class and spec (also the tab below the window)",
+        "/tl restore - bring back old lists of yours that 0.22.0 took out",
         "/tl overview - show or hide the overview: it stays open (drops of the dungeon you are in, elsewhere your next upgrades)",
         "/tl test - show a test alert",
         "/tl minimap - show or hide the minimap button",
@@ -2122,8 +2098,8 @@ SlashCmdList["TIERLIST"] = function(msg)
             for key in pairs(l.chars) do
                 chars[#chars + 1] = TL:CharName(key)
             end
-            -- 0.21.0: ready-made lists of other classes that nobody uses are only counted
-            if l ~= active and #chars == 0 and TL.IsMythic(l) and l.class ~= TL.playerClass then
+            -- ready-made lists that nobody uses are only counted
+            if l ~= active and #chars == 0 and TL.IsMythic(l) then
                 hidden = hidden + 1
             else
             TL.Print((l == active and "> " or "  ") .. TL:ListName(l) .. " (" .. TL:CountItems(l) .. " items" ..
@@ -2131,7 +2107,7 @@ SlashCmdList["TIERLIST"] = function(msg)
             end
         end
         if hidden > 0 then
-            TL.Print("and " .. hidden .. " MythicSim lists of other classes (List menu).")
+            TL.Print("and " .. hidden .. " MythicSim lists nobody uses.")
         end
     elseif cmd == "use" then
         local want = rest:lower()
@@ -2139,41 +2115,15 @@ SlashCmdList["TIERLIST"] = function(msg)
             if l.name:lower() == want then
                 TL:SetActiveList(l.id)
                 TL.Print("showing list: " .. TL:ListName(l) .. (TL:UsesList(l) and "" or
-                    (" (does not count for " .. TL:CharLabel(TL.charKey) .. " - tick it in the List menu)")))
+                    (" (does not count for " .. TL:CharLabel(TL.charKey) .. " - tick \"Use for\" in the window)")))
                 return
             end
         end
         TL.Print("no list called \"" .. rest .. "\".")
     elseif cmd == "undo" then
         TL:Undo()
-    elseif cmd == "fill" then
-        local list = TL:GetActiveList()
-        if not list then
-            TL.Print("no list yet. Open /tl and create one.")
-            return
-        end
-        local word, count = rest:match("^(%S*)%s*(%d*)$")
-        local specs = TL:PickSpecs(list.class or TL.playerClass)
-        local spec = TL:MatchSpec(specs, word ~= "" and word or (list.fill and list.fill.spec))
-        if not spec then
-            TL.Print(#specs > 0 and ("which spec? /tl fill " .. table.concat(specs, " | ")) or
-                "no GearQuest picks for this list's class (set it with Edit).")
-            return
-        end
-        local n, removed = TL:FillFromPicks(list, spec, { places = tonumber(count), replace = TL:FillSettings().replace })
-        if n then
-            TL.Print(string.format("added %d GearQuest picks (%s) to %s%s.", n, spec, TL:ListName(list),
-                (removed or 0) > 0 and (", replaced " .. removed .. " earlier ones") or ""))
-        else
-            TL.Print(removed)
-        end
-    elseif cmd == "unfill" then
-        local list = TL:GetActiveList()
-        if list then
-            local n = TL:RemoveFilled(list)
-            TL.Print(n > 0 and string.format("removed %d GearQuest picks from %s. /tl undo brings them back.", n, TL:ListName(list))
-                or "this list has no GearQuest picks (items you re-tiered or moved count as yours).")
-        end
+    elseif cmd == "restore" then
+        TL:RestoreOldLists()
     elseif cmd == "spec" then
         local word = rest:lower()
         TL.db.specOverride = TL.db.specOverride or {}
@@ -2190,10 +2140,6 @@ SlashCmdList["TIERLIST"] = function(msg)
         end
         TL.Spec.Recheck(true)
         TL.Print(TL.Spec.Describe())
-    elseif cmd == "weights" or cmd == "stats" then
-        if TL.UI and TL.UI.ShowWeights then
-            TL.UI:ShowWeights()
-        end
     elseif cmd == "overview" or cmd == "pin" then
         TierList_ToggleOverview()
     elseif cmd == "test" then

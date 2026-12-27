@@ -12,7 +12,6 @@ table.insert(TL.Seeds, {
     source = "TierList's own picks for Priest leveling (shadow): GearQuest Forever item data, own leveling score, QuestieDB check (Horde Priest), AH prices of 2026-12-12 (Goldwright EU, Horde), no price cap",
     activate = true,
     maxLevel = 20,
-    replaces = { "wowhead-disc-preraid" },
     tiers = {
         S = {
             9794, -- Ivycloth Cloak (BACK, L20, ah)
@@ -200,7 +199,7 @@ table.insert(TL.Seeds, {
     activate = true,
     minLevel = 21,
     maxLevel = 40,
-    replaces = { "tierlist-shadow-priest-leveling-1", "wowhead-disc-preraid" },
+    replaces = { "tierlist-shadow-priest-leveling-1" },
     tiers = {
         S = {
             19528, -- Battle Healer's Cloak (BACK, L38, vendor)

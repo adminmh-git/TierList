@@ -13,6 +13,7 @@ UI.addTier = "S"
 UI.scope = "list"
 UI.query = ""
 UI.rows = {}
+UI.lastShown = {} -- class -> list id, for the class buttons
 
 -- ---------------------------------------------------------------------------
 -- Widget helpers
@@ -542,89 +543,71 @@ function UI:Create()
         "coming up. Also: middle-click the minimap button, /tl overview, or a key binding.")
     self.overviewBtn = ovBtn
 
-    -- everything of the list view sits in one container, so the Stat weights tab can swap it out (0.9.9)
     local lv = CreateFrame("Frame", nil, f)
     lv:SetAllPoints(f)
     self.listView = lv
 
-    -- row 1: list + actions
-    local listBtn = Btn(lv, "List", 180)
-    listBtn:SetPoint("TOPLEFT", 14, -30)
-    listBtn:SetScript("OnClick", function(self) UI:ShowListMenu(self) end)
-    -- a long list name stays inside the button, cut with "..." (0.9.3); hovering shows the whole name
-    local lfs = listBtn.GetFontString and listBtn:GetFontString()
-    if lfs then
-        lfs:ClearAllPoints()
-        lfs:SetPoint("LEFT", 8, 0)
-        lfs:SetPoint("RIGHT", -8, 0)
-        lfs:SetJustifyH("LEFT")
-        lfs:SetWordWrap(false)
-        if lfs.SetMaxLines then
-            lfs:SetMaxLines(1)
-        end
+    -- row 1 (0.22.0): a class icon each, the list's info, and the two menus. The List menu is gone: a click on a
+    -- class shows its builds as buttons right below.
+    self.classBtns = {}
+    for i, class in ipairs(TL.CLASS_ORDER) do
+        local b = CreateFrame("Button", nil, lv)
+        b:SetSize(26, 26)
+        b:SetPoint("TOPLEFT", 14 + (i - 1) * 30, -28)
+        b.edge = b:CreateTexture(nil, "BACKGROUND")
+        b.edge:SetAllPoints()
+        b.icon = b:CreateTexture(nil, "ARTWORK")
+        b.icon:SetPoint("TOPLEFT", 2, -2)
+        b.icon:SetPoint("BOTTOMRIGHT", -2, 2)
+        TL.SetClassIcon(b.icon, class)
+        Skin.Apply("Highlight", b, 0.2)
+        b.class = class
+        b:SetScript("OnClick", function() UI:PickClass(class) end)
+        Tip(b, TL.ClassText(class), "Show the lists for this class.")
+        self.classBtns[i] = b
     end
-    listBtn:HookScript("OnEnter", function(self)
-        local l = TL:GetActiveList()
-        if l then
-            GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
-            UI.ListTip(l)(GameTooltip)
-            GameTooltip:Show()
-        end
-    end)
-    listBtn:HookScript("OnLeave", function() GameTooltip:Hide() end)
-    self.listBtn = listBtn
-    local newBtn = Btn(lv, "New", 58)
-    newBtn:SetPoint("LEFT", listBtn, "RIGHT", 6, 0)
-    newBtn:SetScript("OnClick", function() UI:ShowEdit(nil) end)
-    Tip(newBtn, "New list", "Make a new tier list, for example for another build or another character.")
-    local editBtn = Btn(lv, "Edit", 58)
-    editBtn:SetPoint("LEFT", newBtn, "RIGHT", 4, 0)
-    editBtn:SetScript("OnClick", function()
-        local list = TL:GetActiveList()
-        if list then
-            UI:ShowEdit(list)
-        end
-    end)
-    Tip(editBtn, "Edit list", "Name, build, class and which characters use this list.")
-    local importBtn = Btn(lv, "Import", 70)
-    importBtn:SetPoint("LEFT", editBtn, "RIGHT", 4, 0)
-    importBtn:SetScript("OnClick", function() UI:ShowImport() end)
-    Tip(importBtn, "Import", "Paste a TierList string, a wowsims or Sixty Upgrades export, Wowhead links, item IDs or item names.")
-    local exportBtn = Btn(lv, "Export", 70)
-    exportBtn:SetPoint("LEFT", importBtn, "RIGHT", 4, 0)
-    exportBtn:SetScript("OnClick", function() UI:ShowExport() end)
-    Tip(exportBtn, "Export", "Copy this list as a string for friends or as plain text.")
-    local fillBtn = Btn(lv, "Fill", 52)
-    fillBtn:SetPoint("LEFT", exportBtn, "RIGHT", 4, 0)
-    fillBtn:SetScript("OnClick", function() UI:ShowFill() end)
-    Tip(fillBtn, "Fill from GearQuest", "Add GearQuest Forever's ranked level-60 items for a spec to every slot (A/B/C below your own picks). Choose sources (dungeons, crafted, no PvP, ...) and quality.")
     local optBtn = Btn(lv, "Options", 76)
-    optBtn:SetPoint("LEFT", fillBtn, "RIGHT", 4, 0)
+    optBtn:SetPoint("TOPRIGHT", -16, -30)
     optBtn:SetScript("OnClick", function(self) UI:ShowOptionsMenu(self) end)
+    local manageBtn = Btn(lv, "Lists", 60)
+    manageBtn:SetPoint("RIGHT", optBtn, "LEFT", -4, 0)
+    manageBtn:SetScript("OnClick", function(self) UI:ShowManageMenu(self) end)
+    Tip(manageBtn, "Lists", "Make a new list, edit or delete the shown one, import and export.")
+    self.manageBtn = manageBtn
 
-    -- row 2: search + scope
+    -- row 2: a button per build of the class, made and placed in UpdatePicker (wraps into more lines)
+    self.buildBtns = {}
+
+    -- row 3: phases, search, scope; it moves down when the builds need more lines
+    local row3 = CreateFrame("Frame", nil, lv)
+    row3:SetHeight(22)
+    self.row3 = row3
+    local scopeAll = Btn(lv, "All items", 84)
+    scopeAll:SetPoint("RIGHT", row3, "RIGHT", 0, 0)
+    local scopeList = Btn(lv, "This list", 84)
+    scopeList:SetPoint("RIGHT", scopeAll, "LEFT", -4, 0)
     local search = CreateFrame("EditBox", nil, lv, "SearchBoxTemplate")
     search:SetSize(250, 20)
-    search:SetPoint("TOPLEFT", 20, -60)
     search:SetAutoFocus(false)
     Skin.Apply("EditBox", search)
     if search.Instructions then
+        -- one line, whatever the width of the box: the text used to break into a second one (0.22.0)
         search.Instructions:SetText("Search name, ID, boss, zone")
+        search.Instructions:SetWordWrap(false)
+        if search.Instructions.SetMaxLines then
+            search.Instructions:SetMaxLines(1)
+        end
     end
     search:HookScript("OnTextChanged", function(self)
         UI.query = self:GetText() or ""
         UI:Refresh()
     end)
     self.search = search
-    local scopeList = Btn(lv, "This list", 84)
-    scopeList:SetPoint("LEFT", search, "RIGHT", 8, 0)
     scopeList:SetScript("OnClick", function()
         UI.scope = "list"
         UI:Refresh()
     end)
-    Tip(scopeList, "Search this list", "Filter the items of the active list.")
-    local scopeAll = Btn(lv, "All items", 84)
-    scopeAll:SetPoint("LEFT", scopeList, "RIGHT", 4, 0)
+    Tip(scopeList, "Search this list", "Filter the items of the shown list.")
     scopeAll:SetScript("OnClick", function()
         UI.scope = "all"
         UI:Refresh()
@@ -632,28 +615,29 @@ function UI:Create()
     end)
     Tip(scopeAll, "Search all items", "Search every WoW Forever item TierList knows, then add it with + (uses the tier picked at the bottom).")
     self.scopeList, self.scopeAll = scopeList, scopeAll
-    -- Pre-Raid / Raid (0.20.0): only for a list that has other phases (TL.PHASE_SETS), see UpdatePhases
+    -- Pre-Raid / Raid (0.20.0), level bands of a leveling list: only for a build that has them
     self.phaseBtns = {}
     for i = 1, 4 do
         local b = Btn(lv, "", 60)
-        b:SetPoint("LEFT", i == 1 and scopeAll or self.phaseBtns[i - 1], "RIGHT", i == 1 and 12 or 2, 0)
+        b:SetPoint("LEFT", i == 1 and row3 or self.phaseBtns[i - 1], i == 1 and "LEFT" or "RIGHT", i == 1 and 0 or 2, 0)
         b:SetScript("OnClick", function(self)
-            if self.listId then
-                TL:SetActiveList(self.listId)
+            local l = self.listId and TL:GetList(self.listId)
+            if l then
+                TL:SetPhase(l)
             end
         end)
-        Tip(b, "Phase", "Switch between the lists of this build: what to get before raiding, and with raid loot. " ..
-            "This only changes what the window shows; \"Use for ...\" at the bottom decides per list whether it counts.")
+        Tip(b, "Phase", "Switches this build between its lists. If your character uses the build, tooltips, alerts and " ..
+            "the dungeon pop-up follow the phase you pick here.")
         b:Hide()
         self.phaseBtns[i] = b
     end
-    -- list info right of the search (0.18.2): two lines that never wrap - "80 items - Mage" and the
+    -- list info between the class icons and the menus (0.18.2): two lines that never wrap - "80 items - Mage" and the
     -- head of the build ("Level 60 Arcane/Fire Mage"), cut with "..." when too long. The long build
     -- texts of the ready-made lists used to wrap over the buttons and the first slot rows.
     -- Hovering shows the whole build and the list details.
     local infoBox = CreateFrame("Frame", nil, lv)
-    infoBox:SetPoint("LEFT", scopeAll, "RIGHT", 10, 0)
-    infoBox:SetPoint("RIGHT", f, "RIGHT", -16, 0)
+    infoBox:SetPoint("LEFT", self.classBtns[#self.classBtns], "RIGHT", 10, 0)
+    infoBox:SetPoint("RIGHT", manageBtn, "LEFT", -10, 0)
     infoBox:SetHeight(26)
     infoBox:EnableMouse(true)
     local function OneLine(fs)
@@ -681,8 +665,7 @@ function UI:Create()
 
     -- list area
     local sf = CreateFrame("ScrollFrame", "TierListScroll", lv, "UIPanelScrollFrameTemplate")
-    sf:SetPoint("TOPLEFT", 12, -88)
-    sf:SetPoint("BOTTOMRIGHT", -32, 48)
+    sf:SetPoint("BOTTOMRIGHT", -32, 48) -- the top edge follows the build rows, see UpdatePicker
     Skin.Apply("ScrollBar", sf.ScrollBar or _G.TierListScrollScrollBar)
     SmoothScroll(sf)
     local content = CreateFrame("Frame", nil, sf)
@@ -752,24 +735,87 @@ function UI:Create()
         GameTooltip:SetOwner(self, "ANCHOR_TOP")
         GameTooltip:SetText("Use this list for " .. TL:CharLabel(TL.charKey), 1, 1, 1)
         GameTooltip:AddLine("Ticked: its items show in tooltips, the NEED banner and the dungeon pop-up for this character. " ..
-            "Unticked: you can still look at it and edit it. The List menu has the same box for every list.", nil, nil, nil, true)
+            "Unticked: you can still look at it and edit it. Builds your character uses have a check mark on their button.", nil, nil, nil, true)
         GameTooltip:Show()
     end)
     use:SetScript("OnLeave", function() GameTooltip:Hide() end)
     self.useCheck = use
     Tip(addBox, "Add an item", "Type a name, ID or item link, or Shift-click / drag an item here. Right-click a row in the list for tier, move, copy and remove.")
-    if self.CreateTabs then
-        self:CreateTabs()
-    end
     self:UpdateTierPick()
     f:Hide()
     return f
 end
 
--- The phase buttons for the shown list; the search box gives up some width for them (0.20.0)
-function UI:UpdatePhases(list)
+local CHECK_ICON = "|TInterface\\Buttons\\UI-CheckBox-Check:16:16:0:0|t"
+local BUILD_TOP, BUILD_LINE = 60, 25
+
+-- Class icons, build buttons and phase buttons for the shown list (0.22.0)
+function UI:UpdatePicker(list)
+    local class = list and list.class or self.class or TL.playerClass
+    self.class = class
+    if list and list.class then
+        self.lastShown[class] = list.id
+    end
+    local r, g, bl = Skin.Accent()
+    for _, b in ipairs(self.classBtns) do
+        local on = b.class == class
+        b.icon:SetAlpha(on and 1 or 0.55)
+        b.edge:SetColorTexture(on and r or 0, on and g or 0, on and bl or 0, 1)
+    end
+    local x, line = 0, 0
+    local width = WIDTH - 30
+    local builds = TL:Builds(class)
+    for i, build in ipairs(builds) do
+        local b = self.buildBtns[i]
+        if not b then
+            b = Btn(self.listView, "", 60)
+            b:SetScript("OnClick", function(self)
+                if self.build then
+                    TL:ShowBuild(self.build)
+                end
+            end)
+            b:HookScript("OnEnter", function(self)
+                if self.build then
+                    GameTooltip:SetOwner(self, "ANCHOR_BOTTOMLEFT")
+                    UI.ListTip(TL:BuildPhase(self.build))(GameTooltip)
+                    GameTooltip:Show()
+                end
+            end)
+            b:HookScript("OnLeave", function() GameTooltip:Hide() end)
+            self.buildBtns[i] = b
+        end
+        b.build = build
+        local used = TL:BuildUsed(build) ~= nil
+        b:SetText((used and (CHECK_ICON .. " ") or "") .. build.label)
+        local fs = b.GetFontString and b:GetFontString()
+        local tw = fs and fs.GetUnboundedStringWidth and fs:GetUnboundedStringWidth() or (6 * #build.label + (used and 20 or 0))
+        local w = math.min(math.max(math.ceil(tw) + 20, 54), width)
+        if x > 0 and x + w > width then
+            x, line = 0, line + 1
+        end
+        b:SetWidth(w)
+        b:ClearAllPoints()
+        b:SetPoint("TOPLEFT", self.listView, "TOPLEFT", 14 + x, -BUILD_TOP - line * BUILD_LINE)
+        x = x + w + 4
+        if list and TL:BuildHas(build, list) then
+            b:LockHighlight()
+        else
+            b:UnlockHighlight()
+        end
+        b:Show()
+    end
+    for i = #builds + 1, #self.buildBtns do
+        self.buildBtns[i]:Hide()
+        self.buildBtns[i].build = nil
+    end
+    local top = BUILD_TOP + (line + 1) * BUILD_LINE + 3
+    self.row3:ClearAllPoints()
+    self.row3:SetPoint("TOPLEFT", self.listView, "TOPLEFT", 14, -top)
+    self.row3:SetPoint("TOPRIGHT", self.listView, "TOPRIGHT", -16, -top)
+    self.scroll:SetPoint("TOPLEFT", self.listView, "TOPLEFT", 12, -top - 28)
+
     local phases = TL:PhaseLists(list) or {}
-    local last = self.scopeAll
+    local last
     for i, b in ipairs(self.phaseBtns) do
         local p = phases[i]
         b:SetShown(p ~= nil)
@@ -785,8 +831,23 @@ function UI:UpdatePhases(list)
             last = b
         end
     end
-    self.search:SetWidth(#phases > 0 and 150 or 250)
-    self.infoBox:SetPoint("LEFT", last, "RIGHT", 10, 0)
+    self.search:ClearAllPoints()
+    self.search:SetPoint("LEFT", last or self.row3, last and "RIGHT" or "LEFT", last and 14 or 6, 0)
+    self.search:SetPoint("RIGHT", self.scopeList, "LEFT", -8, 0)
+end
+
+-- A click on a class icon: the list of that class you looked at last, else the build your character uses, else the
+-- one of its talent tree, else the first
+function UI:PickClass(class)
+    local last = self.lastShown[class] and TL:GetList(self.lastShown[class])
+    local build = TL:DefaultBuild(class)
+    if last and last.class == class then
+        TL:SetActiveList(last.id)
+    elseif build then
+        TL:SetActiveList(TL:BuildPhase(build).id)
+    else
+        TL.Print("no lists for " .. TL.ClassText(class) .. ". Make one with Lists > New list.")
+    end
 end
 
 function UI:UpdateTierPick()
@@ -1153,7 +1214,7 @@ function UI:BuildRows()
         return rows
     end
     if not list then
-        rows[1] = { type = "header", hint = true, text = "No list yet. Click New to make one, or Import to paste one." }
+        rows[1] = { type = "header", hint = true, text = "No list yet. Pick a build above, or make your own with Lists > New list." }
         return rows
     end
     for _, slot in ipairs(TL.SLOTS) do
@@ -1199,18 +1260,14 @@ function UI:Refresh()
     if not f or not f:IsShown() then
         return
     end
-    if self.view == "weights" and self.RefreshWeights then
-        self:RefreshWeights()
-    end
     local list = TL:GetActiveList()
-    self.listBtn:SetText(list and ("List: " .. TL:ListName(list)) or "List: (none)")
+    self:UpdatePicker(list)
     if self.useCheck then
         local used = TL:UsesList(list)
         self.useCheck:SetChecked(used)
         self.useCheck:SetShown(list ~= nil)
         self.useCheck.label:SetText((used and "" or GREY) .. "Use for " .. TL:CharLabel(TL.charKey) .. (used and "" or "|r"))
     end
-    self:UpdatePhases(list)
     if self.scope == "all" then
         self.scopeAll:LockHighlight()
         self.scopeList:UnlockHighlight()
@@ -1370,8 +1427,7 @@ function UI:ShowItemMenu(anchor, d)
     self:ShowMenu(anchor, entries)
 end
 
--- Box = the list counts for this character (tooltips, NEED, pop-up); name = show it in the window.
--- Hover tooltip of a list in the List / minimap menu: everything the short row leaves out.
+-- Hover tooltip of a list (build button, info text, minimap menu): everything the short name leaves out.
 function UI.ListTip(l)
     return function(tt)
         local me = TL:CharLabel(TL.charKey)
@@ -1405,215 +1461,22 @@ function UI.ListTip(l)
         if l == TL:GetActiveList() then
             tt:AddLine("Shown in the window", Skin.Accent())
         end
-        tt:AddLine("Click the name to show it, the box to use it for " .. me .. ".", 0.6, 0.6, 0.6, true)
+        if not TL:UsesList(l) then
+            tt:AddLine("To use it for " .. me .. ": show it and tick \"Use for " .. me .. "\" at the bottom.", 0.6, 0.6, 0.6, true)
+        end
     end
 end
 
--- 0.21.0: one class at a time (75 MythicSim lists came in). class = the class to show: by default the one of
--- the shown list, else the player's. Lists the character uses are always there; the other classes are one click away.
-function UI:ShowListMenu(anchor, class)
-    local active = TL:GetActiveList()
-    local me = TL:CharLabel(TL.charKey)
-    class = class or (active and active.class) or TL.playerClass
-    local entries = { { text = "Ticked = used by " .. TL:CharName(TL.charKey), isTitle = true } }
-    local mythic, count = {}, {}
-    local function add(l)
-        local used = TL:UsesList(l)
-        -- short row (0.9.2): name in its class colour + item count; class, spec, offspec, other
-        -- characters and source are in the hover tooltip
-        entries[#entries + 1] = {
-            text = TL:ListName(l) .. GREY .. "  (" .. TL:CountItems(l) .. ")|r",
-            tip = UI.ListTip(l),
-            checked = used,
-            current = (l == active),
-            toggle = function()
-                TL:SetListUsed(l, not used)
-                UI:ShowListMenu(anchor, class)
-            end,
-            toggleTip = used and ("Stop using this list for " .. me .. ".")
-                or ("Use this list for " .. me .. ": tooltips, NEED banner and dungeon pop-up."),
-            func = function()
-                TL:SetActiveList(l.id)
-            end,
-        }
-    end
-    for _, l in ipairs(TL:SortedLists()) do
-        if l.class then
-            count[l.class] = (count[l.class] or 0) + 1
-        end
-        if l.class == class and TL.IsMythic(l) then
-            mythic[#mythic + 1] = l
-        elseif l.class == class or not l.class or TL:UsesList(l) then
-            add(l)
-        end
-    end
-    if #mythic > 0 then
-        entries[#entries + 1] = { text = "MythicSim: " .. TL.ClassText(class), isTitle = true }
-        for _, l in ipairs(mythic) do
-            add(l)
-        end
-    end
-    entries[#entries + 1] = { text = "Other classes", isTitle = true }
-    for _, c in ipairs(TL.CLASS_ORDER) do
-        if c ~= class and count[c] then
-            entries[#entries + 1] = {
-                text = TL.ClassText(c) .. GREY .. "  (" .. count[c] .. " lists)|r", keepOpen = true,
-                func = function() UI:ShowListMenu(anchor, c) end,
-            }
-        end
-    end
-    entries[#entries + 1] = { text = YELLOW .. "New list...|r", func = function() UI:ShowEdit(nil) end }
-    self:ShowMenu(anchor, entries)
-end
-
--- ---------------------------------------------------------------------------
--- Fill dialog: GearQuest's ranking for a spec, filtered by source and quality
--- ---------------------------------------------------------------------------
-local QUALITY_HEX = { [2] = "|cff1eff00", [3] = "|cff0070dd", [4] = "|cffa335ee" }
-
-local function SpecLabel(spec)
-    return (spec:gsub("_", " "):gsub("(%a)([%w]*)", function(a, b) return a:upper() .. b end))
-end
-
-function UI:ShowFill()
+-- New / edit / import / export (0.22.0, four buttons before)
+function UI:ShowManageMenu(anchor)
     local list = TL:GetActiveList()
-    if not list then
-        TL.Print("no list yet. Make one with New.")
-        return
-    end
-    local f = self.fill
-    if not f then
-        f = Dialog("TierListFillDialog", 430, 420, "Fill from GearQuest")
-        self.fill = f
-        local help = Label(f, "Adds GearQuest Forever's ranked level-" .. (TL.PicksLevel or 60) .. " items for a spec to every slot, " ..
-            "below your own picks: the first 30 % of the places A, the next 30 % B, the rest C (a slot without an S item gets the first as S). " ..
-            "Only items that pass the filters count.", "GameFontHighlightSmall")
-        help:SetPoint("TOPLEFT", 16, -30)
-        help:SetPoint("RIGHT", -16, 0)
-        help:SetWordWrap(true)
-        local specLabel = Label(f, "Spec")
-        specLabel:SetPoint("TOPLEFT", 18, -86)
-        f.specBtn = Btn(f, "", 170)
-        f.specBtn:SetPoint("TOPLEFT", 120, -81)
-        f.specBtn:SetScript("OnClick", function(btn)
-            local l = TL:GetActiveList()
-            local entries = { { text = "Spec", isTitle = true } }
-            for _, spec in ipairs(TL:PickSpecs(l and l.class or TL.playerClass)) do
-                entries[#entries + 1] = { text = SpecLabel(spec), checked = (f.spec == spec), func = function()
-                    f.spec = spec
-                    btn:SetText(SpecLabel(spec))
-                end }
-            end
-            UI:ShowMenu(btn, entries)
-        end)
-        local srcLabel = Label(f, "Sources")
-        srcLabel:SetPoint("TOPLEFT", 18, -116)
-        f.catChecks = {}
-        for i, c in ipairs(TL.SOURCE_CATS) do
-            local cb = Check(f, c.label)
-            local col, row = (i - 1) % 2, math.floor((i - 1) / 2)
-            cb:SetPoint("TOPLEFT", 16 + col * 200, -134 - row * 22)
-            f.catChecks[c.key] = cb
-        end
-        local qLabel = Label(f, "Quality")
-        qLabel:SetPoint("TOPLEFT", 18, -232)
-        f.qChecks = {}
-        for i, q in ipairs(TL.FILL_QUALITIES) do
-            local cb = Check(f, QUALITY_HEX[q.q] .. q.label .. "|r")
-            cb:SetPoint("TOPLEFT", 16 + (i - 1) * 110, -250)
-            f.qChecks[q.q] = cb
-        end
-        local pLabel = Label(f, "Places per slot")
-        pLabel:SetPoint("TOPLEFT", 18, -290)
-        f.places = Input(f, 36)
-        f.places:SetNumeric(true)
-        f.places:SetMaxLetters(2)
-        f.places:SetPoint("TOPLEFT", 140, -286)
-        local pHint = Label(f, GREY .. "(rings and trinkets x1.4, max 40)|r", "GameFontHighlightSmall")
-        pHint:SetPoint("LEFT", f.places, "RIGHT", 8, 0)
-        f.replace = Check(f, "Replace this list's earlier GearQuest picks")
-        f.replace:SetPoint("TOPLEFT", 16, -312)
-        f.result = Label(f, "", "GameFontHighlightSmall")
-        f.result:SetPoint("TOPLEFT", 18, -342)
-        f.result:SetPoint("RIGHT", -16, 0)
-        f.result:SetWordWrap(true)
-        f.go = Btn(f, "Fill", 100)
-        f.go:SetPoint("BOTTOMRIGHT", -14, 14)
-        f.go:SetScript("OnClick", function() UI:DoFill() end)
-        f.places:SetScript("OnEnterPressed", function(eb) eb:ClearFocus(); UI:DoFill() end)
-        f.remove = Btn(f, "Remove picks", 130)
-        f.remove:SetPoint("BOTTOMLEFT", 14, 14)
-        f.remove:SetScript("OnClick", function()
-            local l = TL:GetActiveList()
-            if l then
-                local n = TL:RemoveFilled(l)
-                f.result:SetText(string.format("Removed %d GearQuest picks from %s. /tl undo brings them back.", n, TL:ListName(l)))
-                UI:UpdateFill()
-            end
-        end)
-        Tip(f.remove, "Remove GearQuest picks", "Removes every item a fill added to this list (items you re-tiered or moved count as yours and stay).")
-    end
-    local specs = TL:PickSpecs(list.class or TL.playerClass)
-    local want = f.spec or (list.fill and list.fill.spec)
-    f.spec = nil
-    for _, spec in ipairs(specs) do
-        if spec == want then
-            f.spec = spec
-        end
-    end
-    f.spec = f.spec or specs[1]
-    f.specBtn:SetText(f.spec and SpecLabel(f.spec) or "no data for this class")
-    local s = TL:FillSettings()
-    for key, cb in pairs(f.catChecks) do
-        cb:SetChecked(s.cats[key] and true or false)
-    end
-    for q, cb in pairs(f.qChecks) do
-        cb:SetChecked(s.quality[q] and true or false)
-    end
-    f.places:SetText(tostring(s.places))
-    f.replace:SetChecked(s.replace and true or false)
-    f.result:SetText(#specs == 0 and "|cffff5555No GearQuest data for this list's class. Set the class with Edit.|r" or "")
-    f.titleText:SetText("Fill from GearQuest: " .. TL:ListName(list))
-    self:UpdateFill()
-    f:Show()
-end
-
-function UI:UpdateFill()
-    local f = self.fill
-    local list = TL:GetActiveList()
-    if not f or not list then
-        return
-    end
-    local n = TL:CountFilled(list)
-    f.remove:SetText("Remove picks (" .. n .. ")")
-    if n > 0 then f.remove:Enable() else f.remove:Disable() end
-    if f.spec then f.go:Enable() else f.go:Disable() end
-end
-
-function UI:DoFill()
-    local f = self.fill
-    local list = TL:GetActiveList()
-    if not f or not list or not f.spec then
-        return
-    end
-    local s = TL:FillSettings()
-    for key, cb in pairs(f.catChecks) do
-        s.cats[key] = cb:GetChecked() and true or false
-    end
-    for q, cb in pairs(f.qChecks) do
-        s.quality[q] = cb:GetChecked() and true or false
-    end
-    s.places = math.max(1, math.min(40, tonumber(f.places:GetText()) or s.places or 10))
-    s.replace = f.replace:GetChecked() and true or false
-    f.places:SetText(tostring(s.places))
-    local n, removed = TL:FillFromPicks(list, f.spec, { places = s.places, replace = s.replace })
-    if not n then
-        f.result:SetText("|cffff5555" .. tostring(removed) .. "|r")
-        return
-    end
-    f.result:SetText(GREEN .. "Added " .. n .. " items (" .. SpecLabel(f.spec) .. ") to " .. TL:ListName(list) .. GREEN ..
-        ((removed or 0) > 0 and (", replaced " .. removed .. " earlier picks") or "") .. ".|r")
-    self:UpdateFill()
+    self:ShowMenu(anchor, {
+        { text = "New list...", func = function() UI:ShowEdit(nil) end },
+        { text = "Edit or delete " .. (list and TL:ListName(list) or "list") .. "...", disabled = not list,
+          func = function() UI:ShowEdit(list) end },
+        { text = "Import...", func = function() UI:ShowImport() end },
+        { text = "Export...", disabled = not list, func = function() UI:ShowExport() end },
+    })
 end
 
 function UI:ShowOptionsMenu(anchor)
@@ -1894,6 +1757,9 @@ function UI:SaveEdit()
     for _, cb in ipairs(f.checks) do
         if cb:IsShown() and cb.key then
             list.chars[cb.key] = cb:GetChecked() and true or nil
+            if cb:GetChecked() then
+                TL:OnlyPhase(list, cb.key)
+            end
         end
     end
     if not f.list or not TL:GetActiveList() then

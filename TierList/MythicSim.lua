@@ -27,14 +27,23 @@ local function Tier(v)
     return n <= 1 and "A" or n <= 2 and "B" or "C"
 end
 
+-- the leveling lists of a class end where these start (shown list only, see seed.replaces)
+local LEVELING = {
+    WARRIOR = { "tierlist-prot-warrior-leveling-1", "tierlist-prot-warrior-leveling-21", "tierlist-prot-warrior-leveling-41" },
+    PRIEST = { "tierlist-shadow-priest-leveling-1", "tierlist-shadow-priest-leveling-21", "tierlist-shadow-priest-leveling-41" },
+    MAGE = { "tierlist-mage-arcane-leveling" },
+}
+
 for _, b in ipairs(M.builds) do
-    local set = {}
+    -- one build in the window: its button says "Combat", the phase buttons switch between its lists (0.22.0)
+    local classWord = b.class:sub(1, 1) .. b.class:sub(2):lower()
+    local set = { key = b.key, class = b.class, spec = b.spec, main = b.main, label = (b.name:gsub("%s*" .. classWord, "")) }
     for _, phase in ipairs({ "pre", "raid" }) do
         local d, p = b[phase], PHASE[phase]
         if d then
             local id = "mythicsim-" .. b.key .. "-" .. p.id
             local seed = {
-                id = id, name = b.name .. " (MythicSim " .. p.name .. ")", class = b.class, spec = b.spec,
+                id = id, name = b.name .. " (" .. p.name .. ")", class = b.class, spec = b.spec,
                 build = "Level 60 " .. b.name .. ", " .. p.text .. ". S = the simmed best-in-slot set (" .. d.value ..
                     " as " .. b.race .. "), A = alternatives up to 1% worse, B = up to 2%, C = more; each one swapped " ..
                     "in alone. MythicSim calls the lists provisional.",
@@ -43,11 +52,9 @@ for _, b in ipairs(M.builds) do
                 quiet = true, -- one chat line for all of them, not one each
                 tiers = { S = {}, A = {}, B = {}, C = {} }, slots = {}, faction = M.faction,
             }
-            if phase == "raid" then
-                -- counts next to the pre-raid list once that one counts for the character
-                seed.assign, seed.with = true, "mythicsim-" .. b.key .. "-preraid"
-            elseif b.main then
-                seed.activate = "spec" -- a level-58+ character of this talent tree without a list gets it
+            if phase == "pre" and b.main then
+                -- a level-58+ character of this talent tree without a list, or still on a leveling list, gets it
+                seed.activate, seed.replaces = "spec", LEVELING[b.class]
             end
             local rows, best = {}, {}
             for row in d.items:gmatch("[^;]+") do
@@ -71,9 +78,7 @@ for _, b in ipairs(M.builds) do
             set[#set + 1] = { id, phase == "pre" and "Pre-Raid" or "Raid" }
         end
     end
-    if #set > 1 then
-        TL.PHASE_SETS[#TL.PHASE_SETS + 1] = set
-    end
+    TL.PHASE_SETS[#TL.PHASE_SETS + 1] = set
 end
 
 -- "0.98% worse than Ironfoe"; where the factions have their own best item, the one of the player's faction
