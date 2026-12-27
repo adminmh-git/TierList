@@ -261,7 +261,7 @@ local function Dialog(name, w, h, title)
     return f
 end
 
--- the helpers for the other UI files (WeightsUI.lua, 0.9.9)
+-- the helpers for the other UI files (Talents.lua)
 UI.Btn, UI.Label, UI.Tip, UI.Dialog = Btn, Label, Tip, Dialog
 
 -- ---------------------------------------------------------------------------
@@ -809,6 +809,13 @@ function UI:UpdatePicker(list)
         self.buildBtns[i].build = nil
     end
     local top = BUILD_TOP + (line + 1) * BUILD_LINE + 3
+    -- 0.23.0: the build's talents in a line of their own; its tree takes the place of the gear list
+    local tree
+    top, tree = TL.Talents.Update(list, top)
+    self.scroll:SetShown(not tree)
+    self.search:SetShown(not tree)
+    self.scopeList:SetShown(not tree)
+    self.scopeAll:SetShown(not tree)
     self.row3:ClearAllPoints()
     self.row3:SetPoint("TOPLEFT", self.listView, "TOPLEFT", 14, -top)
     self.row3:SetPoint("TOPRIGHT", self.listView, "TOPRIGHT", -16, -top)
@@ -818,7 +825,7 @@ function UI:UpdatePicker(list)
     local last
     for i, b in ipairs(self.phaseBtns) do
         local p = phases[i]
-        b:SetShown(p ~= nil)
+        b:SetShown(p ~= nil and not tree)
         b.listId = p and p.list.id
         if p then
             b:SetText(p.label)
@@ -1436,6 +1443,11 @@ function UI.ListTip(l)
             ", " .. TL:CountItems(l) .. " items", 1, 1, 1)
         if l.build and l.build ~= "" then
             tt:AddLine(l.build, 0.8, 0.8, 0.8, true)
+        end
+        local str, class = TL.Talents.Of(l)
+        if str then
+            local _, points = TL.Talents.Parse(str, class)
+            tt:AddLine("Talents: " .. TL.Talents.Text(class, points), 1, 1, 1)
         end
         if l.spec then
             local role = ""

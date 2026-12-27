@@ -37,7 +37,7 @@ local LEVELING = {
 for _, b in ipairs(M.builds) do
     -- one build in the window: its button says "Combat", the phase buttons switch between its lists (0.22.0)
     local classWord = b.class:sub(1, 1) .. b.class:sub(2):lower()
-    local set = { key = b.key, class = b.class, spec = b.spec, main = b.main, label = (b.name:gsub("%s*" .. classWord, "")) }
+    local set = { key = b.key, class = b.class, spec = b.spec, main = b.main, talents = b.talents, label = (b.name:gsub("%s*" .. classWord, "")) }
     for _, phase in ipairs({ "pre", "raid" }) do
         local d, p = b[phase], PHASE[phase]
         if d then

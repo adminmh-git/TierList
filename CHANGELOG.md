@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.23.0
+
+- **Talents.** Below the build buttons you see how a build spends its points, for example "Assassination 21 / Combat 30 / Subtlety 0".
+- **Talent tree.** The new button opens the build's three trees in place of the gear list, with the rank on each icon. Hover a talent for its text.
+- **Your own talents.** For your own class the line shows how many of the build's points you have, and talents where your rank differs are orange.
+- All 35 MythicSim DPS and tank builds have talents. MythicSim names none for the five healer builds.
+- TierList only shows talents. It never spends or resets a point.
+
 ## 0.22.0
 
 - **New way to pick a list.** The List menu is gone. Click a class icon at the top of the window, then a build: Rogue has Assassination, Combat and Subtlety. Builds your character uses have a check mark.

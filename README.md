@@ -25,6 +25,7 @@ New versions then appear under **My Addons** like any other addon. Click **Updat
 - `/tl` or the minimap button opens the window. Each gear slot lists its items by tier.
 - **Picking a list.** Click a class icon at the top, then a build, for example Rogue and Combat. **Pre-Raid** and **Raid** switch between the two lists of that build. Leveling lists have a button per level range instead.
 - **Which lists count for a character.** The first build you pick for a character counts for it: its items show up in tooltips, loot alerts and the dungeon pop-up. For more lists, or to stop using one, tick or untick **Use for ...** at the bottom of the window. Builds in use have a check mark on their button. Only one phase of a build counts at a time: the one you switched to.
+- **Talents.** The line below the builds shows how many points a build has in each tree. **Talent tree** opens the trees in place of the gear list. For your own class, talents where your rank differs from the build are orange. MythicSim names no talents for healers.
 - **Your own lists.** The **Lists** button at the top right makes a new list, edits or deletes the shown one, and holds import and export. Your lists appear as buttons next to the builds of their class.
 - **Enchants.** Ready-made lists show the best enchant next to each slot name, and a cheaper option after a coin and "cheaper:". For the MythicSim lists the cheaper option is TierList's own pick: the same kind of stat one step smaller. Hover either one for details. Click it to search the Auction House (Auctionator or Blizzard's search), and shift-click it to link it in chat.
 - **Tooltips** show an item's tier on the lists you use and where it comes from: boss and dungeon, quest, vendor and cost, crafting, or Auction House for BoE items.
@@ -56,7 +57,7 @@ Item sources and rankings come from these addons and projects. Thanks to their a
 - **MythicSim** (mythicsim.com). The simmed best-in-slot lists for every class.
 - **GearQuestForever** by Henrik8210. Item facts and sources.
 - **Wishwell** by Squirt.
-- **wowsims** (WoW Forever sim). Item data.
+- **wowsims** (WoW Forever sim). Item data and talent trees, used under the MIT License.
 - **QuestieDB / Questie**. Quest, vendor and drop data, used under GPLv3.
 - **ForeverDungeonJournal** by Exehn. Dungeon loot and quest rewards.
 - The bundled libraries are LibStub, CallbackHandler-1.0, LibDataBroker-1.1 and LibDBIcon-1.0. Their licenses are in `TierList/Libs/THIRD_PARTY_NOTICES.txt`.

@@ -2,7 +2,7 @@
 ## Title: |cff33ff99TierList|r
 ## Notes: Your own S/A/B/C tier lists per gear slot, for any build and character. Shows where items drop, marks them in tooltips and tells you to roll Need. /tl
 ## Author: adminmh-git
-## Version: 0.22.0
+## Version: 0.23.0
 ## X-Website: https://github.com/adminmh-git/TierList
 ## SavedVariables: TierListDB
 ## OptionalDeps: EllesmereUI
@@ -22,6 +22,7 @@ Data\SeedLevelingProtWarrior.lua
 Data\SeedMage.lua
 Data\SeedLevelingPriest.lua
 Data\MythicSim.lua
+Data\Talents.lua
 MythicSim.lua
 Data\Enchants.lua
 Core.lua
@@ -32,5 +33,6 @@ Import.lua
 Tooltip.lua
 Alerts.lua
 UI.lua
+Talents.lua
 Minimap.lua
 Version.lua
