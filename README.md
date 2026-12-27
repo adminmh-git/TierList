@@ -60,8 +60,7 @@ A character with no list yet gets one ready-made list of its class (a Shaman get
 | Arcane Leveling 1-57 | Mage, Arcane | TierList's own leveling picks for any Horde Mage: quests, dungeon boss drops, the Auction House, Tailoring (Pearly, Golden and Nethershine cloth) and Enchanting |
 | Arcane/Fire Pre-Raid | Mage, Arcane | TierList's own level-60 ranking for an Arcane/Fire Mage (Arcane Power, Pyroblast with Heating Up): the top 5 per slot from dungeons, quests, crafting, reputation, vendors and world drops - no raid loot |
 | Arcane/Fire Raid | Mage, Arcane | The same ranking with the raids: Hyjal Summit, Barrow Deeps, Onyxia and the Tier 1 Manaflare Regalia |
-| Combat Rogue (MythicSim pre-raid) | Rogue, Combat | MythicSim "WoW Forever Combat Rogue BiS": the simmed pre-raid set and its alternatives |
-| Combat Rogue (MythicSim raid) | Rogue, Combat | The same page's Tier 1 set and alternatives: Hyjal Summit, Barrow Deeps and Onyxia |
+| *Build* (MythicSim pre-raid) and (MythicSim raid) | All classes, 40 builds | [MythicSim](https://mythicsim.com/wow-forever/bis) "WoW Forever BiS Lists": the simmed best-in-slot set and its alternatives. The five healer builds are pre-raid only |
 | Prot Leveling 1-20 / 21-40 / 41-60 | Warrior, Protection | TierList's own leveling picks for one-hand and shield: quests (Troll), dungeon boss drops, the Auction House, Blacksmithing and Leatherworking |
 
 Tiers follow each guide's own ranking. The item notes in tooltips quote the guide. In the leveling lists the tiers are leveling stages instead:
@@ -69,7 +68,7 @@ Tiers follow each guide's own ranking. The item notes in tooltips quote the guid
 - "Arcane Leveling 1-57": C from level 1, B from 20, A from 35, S from 48.
 - "Prot Leveling": C from level 1, B from 10, A from 15, S from 18 in "1-20"; C from 18, B from 26, A from 31, S from 36 in "21-40"; C from 38, B from 46, A from 51, S from 56 in "41-60". The next list takes over at level 21 and 41.
 - "Arcane/Fire Pre-Raid" and "Arcane/Fire Raid" rank instead: S is the best item of a slot, A the 2nd and 3rd, B the 4th and 5th. A Mage gets the pre-raid list as its shown list at level 58 once its talents are in the Arcane tree; it then takes over from "Arcane Leveling 1-57". The raid list counts for the Mage too (tooltips, raid pop-up) without being the shown list.
-- "Combat Rogue": S is the simmed best-in-slot set, A up to 1% less DPS than it, B up to 2%, C more. A Rogue in the Combat tree gets the pre-raid list from level 58, and the raid list counts for it too.
+- The MythicSim lists rank by simulation: S is the best-in-slot set, A up to 1% worse, B up to 2%, C more. A level 58+ character without a list gets the pre-raid list of its talent tree, and the raid list counts for it too.
 
 Builds with a pre-raid and a raid list have **Pre-Raid** and **Raid** buttons next to "All items" to switch between them.
 
@@ -77,6 +76,7 @@ Builds with a pre-raid and a raid list have **Pre-Raid** and **Raid** buttons ne
 
 Item sources and rankings come from these addons and projects. Thanks to their authors.
 
+- **MythicSim** (mythicsim.com). The simmed best-in-slot lists for every class.
 - **GearQuestForever** by Henrik8210. Item facts and the ranked picks used by Fill.
 - **Wishwell** by Squirt.
 - **wowsims** (WoW Forever sim). Item data and example sets.

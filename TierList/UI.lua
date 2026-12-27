@@ -823,8 +823,9 @@ local function RowOnEnter(self)
         GameTooltip:AddLine(detail, 0.75, 0.75, 0.75, true)
     end
     -- the guide's note on this item (EP, enchant, ...): only here, item tooltips stay short (0.11.0)
-    if d.e and d.e.note and d.e.note ~= "" then
-        GameTooltip:AddLine(d.e.note, 0.5, 0.75, 1, true)
+    local note = TL:EntryNote(d.list, d.id, d.e)
+    if note then
+        GameTooltip:AddLine(note, 0.5, 0.75, 1, true)
     end
     GameTooltip:Show()
 end
@@ -1352,7 +1353,9 @@ function UI:ShowItemMenu(anchor, d)
             }
         end
         for _, other in ipairs(TL:SortedLists()) do
-            if other.id ~= list.id then
+            -- 0.21.0: not every list there is - own lists, lists a character uses and guides of this class
+            if other.id ~= list.id and (not other.seedId or next(other.chars)
+                or (other.class == list.class and not TL.IsMythic(other))) then
                 entries[#entries + 1] = {
                     text = "Copy to " .. TL:ListName(other) .. (other.items[id] and (" (is " .. TL.TierText(other.items[id].tier) .. ")") or ""),
                     func = function()
@@ -1406,11 +1409,15 @@ function UI.ListTip(l)
     end
 end
 
-function UI:ShowListMenu(anchor)
+-- 0.21.0: one class at a time (75 MythicSim lists came in). class = the class to show: by default the one of
+-- the shown list, else the player's. Lists the character uses are always there; the other classes are one click away.
+function UI:ShowListMenu(anchor, class)
     local active = TL:GetActiveList()
     local me = TL:CharLabel(TL.charKey)
+    class = class or (active and active.class) or TL.playerClass
     local entries = { { text = "Ticked = used by " .. TL:CharName(TL.charKey), isTitle = true } }
-    for _, l in ipairs(TL:SortedLists()) do
+    local mythic, count = {}, {}
+    local function add(l)
         local used = TL:UsesList(l)
         -- short row (0.9.2): name in its class colour + item count; class, spec, offspec, other
         -- characters and source are in the hover tooltip
@@ -1421,7 +1428,7 @@ function UI:ShowListMenu(anchor)
             current = (l == active),
             toggle = function()
                 TL:SetListUsed(l, not used)
-                UI:ShowListMenu(anchor)
+                UI:ShowListMenu(anchor, class)
             end,
             toggleTip = used and ("Stop using this list for " .. me .. ".")
                 or ("Use this list for " .. me .. ": tooltips, NEED banner and dungeon pop-up."),
@@ -1429,6 +1436,31 @@ function UI:ShowListMenu(anchor)
                 TL:SetActiveList(l.id)
             end,
         }
+    end
+    for _, l in ipairs(TL:SortedLists()) do
+        if l.class then
+            count[l.class] = (count[l.class] or 0) + 1
+        end
+        if l.class == class and TL.IsMythic(l) then
+            mythic[#mythic + 1] = l
+        elseif l.class == class or not l.class or TL:UsesList(l) then
+            add(l)
+        end
+    end
+    if #mythic > 0 then
+        entries[#entries + 1] = { text = "MythicSim: " .. TL.ClassText(class), isTitle = true }
+        for _, l in ipairs(mythic) do
+            add(l)
+        end
+    end
+    entries[#entries + 1] = { text = "Other classes", isTitle = true }
+    for _, c in ipairs(TL.CLASS_ORDER) do
+        if c ~= class and count[c] then
+            entries[#entries + 1] = {
+                text = TL.ClassText(c) .. GREY .. "  (" .. count[c] .. " lists)|r", keepOpen = true,
+                func = function() UI:ShowListMenu(anchor, c) end,
+            }
+        end
     end
     entries[#entries + 1] = { text = YELLOW .. "New list...|r", func = function() UI:ShowEdit(nil) end }
     self:ShowMenu(anchor, entries)

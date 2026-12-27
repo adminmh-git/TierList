@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.20.0"
+TL.VERSION = "0.21.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -576,11 +576,22 @@ end
 
 -- Lists of one build for different phases (0.20.0): the window shows a button per phase to switch between
 -- them. { seed id, label }, in phase order; a later phase is one more entry.
-TL.PHASE_SETS = {
-    { { "mythicsim-combat-rogue-preraid", "Pre-Raid" }, { "mythicsim-combat-rogue-raid", "Raid" } },
-    { { "conquestcapped-resto-druid-preraid", "Pre-Raid" }, { "conquestcapped-resto-druid-raid", "Raid" } },
-    { { "tierlist-mage-arcane-fire-preraid", "Pre-Raid" }, { "tierlist-mage-arcane-fire-raid", "Raid" } },
-}
+-- MythicSim.lua (loaded before) puts its builds in.
+TL.PHASE_SETS = TL.PHASE_SETS or {}
+table.insert(TL.PHASE_SETS, { { "conquestcapped-resto-druid-preraid", "Pre-Raid" }, { "conquestcapped-resto-druid-raid", "Raid" } })
+table.insert(TL.PHASE_SETS, { { "tierlist-mage-arcane-fire-preraid", "Pre-Raid" }, { "tierlist-mage-arcane-fire-raid", "Raid" } })
+
+function TL.IsMythic(list)
+    return list and list.seedId and list.seedId:find("^mythicsim%-") ~= nil or false
+end
+
+-- The guide's note on an item of a list: stored with the entry, or made from the MythicSim data (0.21.0)
+function TL:EntryNote(list, id, e)
+    if e and e.note and e.note ~= "" then
+        return e.note
+    end
+    return e and list and TL.MythicNote and TL.MythicNote(list.seedId, id) or nil
+end
 
 -- { { label = "Pre-Raid", list = <list> }, ... } for a list with other phases, else nil (also when the
 -- player deleted the others)
@@ -783,12 +794,18 @@ function TL:SeedLevelReady(seed)
     return l ~= nil and (not seed.minLevel or l >= seed.minLevel) and (not seed.maxLevel or l <= seed.maxLevel)
 end
 
+-- seed.with (0.21.0): this list only counts once that other seed's list counts for the character
+function TL:SeedWithReady(seed)
+    local done = seed.with and self.db.seedsDone[seed.with]
+    return not seed.with or self:UsesList(done and self:GetList(done.list))
+end
+
 -- seed ids of the lists EnsureActive must not hand out on its own (see SpecSeedReady; since 0.12.0 also
 -- leveling lists outside the character's level range)
 function TL:SpecSeedIds()
     local ids = {}
     for _, seed in ipairs(self.Seeds or {}) do
-        if seed.id and (seed.activate == "spec" or seed.assign == "spec" or not self:SeedLevelReady(seed)) then
+        if seed.id and (seed.manual or seed.activate == "spec" or seed.assign == "spec" or not self:SeedLevelReady(seed)) then
             ids[seed.id] = true
         end
     end
@@ -888,17 +905,22 @@ function TL:ApplySeeds()
     end
     -- seeds with an id (added later, e.g. Grayston's list in 0.6.0): created once each
     self.db.seedsDone = self.db.seedsDone or {}
+    local quiet = 0
     for _, seed in ipairs(self.Seeds) do
         if seed.id and not self.db.seedsDone[seed.id] then
             self.db.seedsDone[seed.id] = { list = create(seed).id, v = seed.version }
-            TL.Print("new list \"" .. TL.ClassText(seed.class, seed.name) .. "\" (" .. TL.ShortBuild(seed.build) .. ").")
+            if seed.quiet then
+                quiet = quiet + 1
+            else
+                TL.Print("new list \"" .. TL.ClassText(seed.class, seed.name) .. "\" (" .. TL.ShortBuild(seed.build) .. ").")
+            end
         end
         -- once per character of the seed's class: make it the active list if that character still
         -- uses an older seed list (or none); switching back later is respected
         local done = seed.id and self.db.seedsDone[seed.id]
         local list = done and self:GetList(done.list)
         if list and (seed.activate or seed.assign) and seed.class == self.playerClass and self:SpecSeedReady(seed)
-            and self:SeedLevelReady(seed) then
+            and self:SeedLevelReady(seed) and self:SeedWithReady(seed) then
             done.chars = done.chars or {}
             if not done.chars[self.charKey] then
                 done.chars[self.charKey] = true
@@ -918,7 +940,7 @@ function TL:ApplySeeds()
                     end
                     TL.Print("\"" .. TL:ListName(list) .. "\" now counts for this character too (" ..
                         TL.Spec.Label(list.spec) .. "; Edit removes it).")
-                elseif not cur or (cur.note and cur.note ~= list.note and not cur.seedId and cur.note:find("wowsims", 1, true)) then
+                elseif not cur or (not seed.manual and cur.note and cur.note ~= list.note and not cur.seedId and cur.note:find("wowsims", 1, true)) then
                     list.chars[self.charKey] = true
                     self.db.active[self.charKey] = list.id
                     TL.Print("active list is now \"" .. TL:ListName(list) .. "\"" .. (cur and (" (was \"" .. TL:ListName(cur) .. "\", still there)") or "") .. ".")
@@ -933,6 +955,9 @@ function TL:ApplySeeds()
                 end
             end
         end
+    end
+    if quiet > 0 then
+        TL.Print(quiet .. " new MythicSim lists, for every class and build: see the List menu, sorted by class.")
     end
     -- Items added to a seed later (seed.version, seed.added[version] = { ids }) go into the list made
     -- from an older version once; items the player removed before are not touched.
@@ -2091,13 +2116,22 @@ SlashCmdList["TIERLIST"] = function(msg)
         TL.UI:ShowExport()
     elseif cmd == "lists" or cmd == "list" then
         local active = TL:GetActiveList()
+        local hidden = 0
         for _, l in ipairs(TL:SortedLists()) do
             local chars = {}
             for key in pairs(l.chars) do
                 chars[#chars + 1] = TL:CharName(key)
             end
+            -- 0.21.0: ready-made lists of other classes that nobody uses are only counted
+            if l ~= active and #chars == 0 and TL.IsMythic(l) and l.class ~= TL.playerClass then
+                hidden = hidden + 1
+            else
             TL.Print((l == active and "> " or "  ") .. TL:ListName(l) .. " (" .. TL:CountItems(l) .. " items" ..
                 (#chars > 0 and (", " .. table.concat(chars, ", ")) or "") .. ")")
+            end
+        end
+        if hidden > 0 then
+            TL.Print("and " .. hidden .. " MythicSim lists of other classes (List menu).")
         end
     elseif cmd == "use" then
         local want = rest:lower()

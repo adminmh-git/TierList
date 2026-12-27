@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.21.0
+
+- **New: MythicSim lists for every class and build.** 75 ready-made lists for the 40 builds on MythicSim's WoW Forever BiS pages (sim of December 27, which MythicSim marks as provisional). Each has the best item and up to 5 alternatives per slot, weapons included.
+  - 35 DPS and tank builds have a pre-raid and a raid list (Hyjal Summit, The Barrow Deeps, Onyxia). The five healer builds have a pre-raid list; MythicSim has no raid list for them yet.
+  - S is the simmed best-in-slot set, A is up to 1% worse, B up to 2%, C more. Hover an item in the window for the exact number.
+  - Tier 1 pieces name the token they come from.
+  - Gear that only one faction can buy is only added for yours.
+  - Enchants from the same pages are shown per slot. The cheaper options next to them are TierList's own picks.
+- **All lists you already have stay as they are.** A MythicSim list only becomes your shown list by itself on a level 58+ character that has no list yet. If you use a MythicSim pre-raid list, its raid list counts too from level 58.
+- **The List menu shows one class at a time.** It opens with the class of the list you are looking at, plus every list your character uses. The other classes are one click away at the bottom.
+- The **Pre-Raid / Raid** buttons work for all these builds.
+- 287 raid items were added to the item data with their boss, and 20 items that had no full source now have one.
+- "Copy to ..." in an item's menu no longer offers every ready-made list, only your own lists, lists in use and guides of the same class. `/tl lists` leaves out unused MythicSim lists of other classes.
+
 ## 0.20.0
 
 - **New: two Combat Rogue lists** from MythicSim's Combat Rogue BiS page (sim of December 27, which MythicSim marks as provisional), with all its alternatives for armor, jewelry, trinkets and weapons.
