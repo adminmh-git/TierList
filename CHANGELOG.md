@@ -10,7 +10,7 @@
 - Gear that only one faction can get is only added for yours. If the guide's best item belongs to the other faction, you get its counterpart or the next best one.
 - Enchants come from the guides. The Retribution, Affliction and Demonology guides have none, so those lists show MythicSim's. Talents are MythicSim's for all Wowhead lists.
 - 97 items were added to the item data, most of them raid drops with their boss.
-- Restart the game after updating. A `/reload` does not load the new files.
+- If the **Wowhead** button is missing after a `/reload`, restart the game once: this version adds new files.
 
 ## 0.23.0
 
