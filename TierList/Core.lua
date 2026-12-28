@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.23.0"
+TL.VERSION = "0.24.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -558,7 +558,7 @@ function TL:SetActiveList(id)
 end
 
 -- One build = one entry in the window (0.22.0), its phases are lists of their own that the phase buttons switch
--- between (0.20.0). MythicSim.lua (loaded before) puts its builds in; these are TierList's leveling lists. A set is
+-- between (0.20.0). MythicSim.lua and Wowhead.lua (loaded before) put their builds in, marked with their source; these are TierList's leveling lists. A set is
 -- { key, class, label, spec, main, leveling, { seed id, phase label }, ... } in phase order.
 TL.PHASE_SETS = TL.PHASE_SETS or {}
 for _, set in ipairs({
@@ -581,12 +581,17 @@ function TL.IsMythic(list)
     return list and list.seedId and list.seedId:find("^mythicsim%-") ~= nil or false
 end
 
--- The guide's note on an item of a list: stored with the entry, or made from the MythicSim data (0.21.0)
+-- A ready-made level-60 list, from MythicSim or Wowhead (0.24.0)
+function TL.IsGuide(list)
+    return TL.IsMythic(list) or (list and list.seedId and TL.Wowhead and TL.Wowhead.rows[list.seedId] ~= nil) or false
+end
+
+-- The guide's note on an item of a list: stored with the entry, or made from the source's data (0.21.0)
 function TL:EntryNote(list, id, e)
     if e and e.note and e.note ~= "" then
         return e.note
     end
-    return e and list and TL.MythicNote and TL.MythicNote(list.seedId, id) or nil
+    return e and list and (TL.MythicNote and TL.MythicNote(list.seedId, id) or TL.WowheadNote and TL.WowheadNote(list.seedId, id)) or nil
 end
 
 -- The lists of a set that exist: { { label = "Pre-Raid", list = <list>, seedId = ... }, ... }
@@ -622,6 +627,77 @@ function TL:PhaseLists(list)
     return phases and #phases > 1 and phases or nil
 end
 
+-- 0.24.0: the ready-made builds come from two sources, the window shows one of them at a time.
+TL.SOURCES = { { key = "mythicsim", label = "MythicSim" }, { key = "wowhead", label = "Wowhead" } }
+
+function TL:Source()
+    return self.db.window.source or "mythicsim"
+end
+
+-- The same build in the other source. Several MythicSim builds can share one Wowhead guide: the way back leads to
+-- the one it was opened from.
+function TL:Counterpart(set)
+    local from = self.db.window.pairs and self.db.window.pairs[set.key]
+    local found
+    for _, other in ipairs(self.PHASE_SETS) do
+        local mythic, wowhead = set, other
+        if set.pair then
+            mythic, wowhead = other, set
+        end
+        for i, key in ipairs(mythic.source == "mythicsim" and wowhead.pair or {}) do
+            if key == mythic.key then
+                if other.key == from then
+                    return other
+                end
+                -- the pair names the closest build first
+                if not found or i < found.rank then
+                    found = { set = other, rank = i }
+                end
+            end
+        end
+    end
+    return found and found.set
+end
+
+-- The list to show instead of this one when the window shows another source; the list itself if it has none
+function TL:InSource(list, source)
+    local set, phases = self:SetOf(list)
+    if not set or not set.source or set.source == source then
+        return list
+    end
+    local other = self:Counterpart(set)
+    local there = other and self:SetPhases(other) or {}
+    -- the same phase; a build with one list only (MythicSim's healers) says nothing, then the one picked last
+    local want = #phases > 1 and list.seedId:find("%-raid$") and "Raid" or #phases > 1 and "Pre-Raid" or self.db.window.phase
+    local pick
+    for _, p in ipairs(there) do
+        if not pick or p.label == want then
+            pick = p.list
+        end
+    end
+    return pick or list, pick and other
+end
+
+-- The MythicSim / Wowhead buttons: shows the same build and phase from that source, and when the character uses the
+-- build, it uses that list from now on. Your own lists stay shown, only the builds next to them change.
+function TL:SetSource(source)
+    local list = self:GetActiveList()
+    local set = self:SetOf(list)
+    local to, other = self:InSource(list, source)
+    self.db.window.source = source
+    if other then
+        self.db.window.pairs = self.db.window.pairs or {}
+        self.db.window.pairs[other.key] = set.key
+        if self:UsesList(list) then
+            to.chars[self.charKey] = true
+            self:OnlyPhase(to)
+        end
+        self:SetActiveList(to.id)
+    else
+        self:Changed()
+    end
+end
+
 -- What the window offers for a class (0.22.0): one entry per build, { label, phases = { { label, list } } }.
 -- Ready-made builds in their own order, leveling lists after them, then your own lists (also those for any class).
 function TL:Builds(class)
@@ -632,7 +708,7 @@ function TL:Builds(class)
             for _, p in ipairs(phases) do
                 seen[p.list.id] = true
             end
-            if #phases > 0 then
+            if #phases > 0 and (not set.source or set.source == self:Source()) then
                 out[#out + 1] = { label = set.label, set = set, phases = phases }
             end
         end
@@ -712,8 +788,19 @@ function TL:DefaultBuild(class)
     return best
 end
 
--- Only one phase of a build counts for a character: takes the others off it
+-- Only one phase of a build counts for a character, from one source (0.24.0): takes the others off it
 function TL:OnlyPhase(list, key)
+    local mine = self:SetOf(list)
+    for _, set in ipairs(mine and mine.source and self.PHASE_SETS or {}) do
+        local pair = mine.pair or set.pair
+        for _, k in ipairs(set.source and set.source ~= mine.source and pair or {}) do
+            if k == (mine.pair and set.key or mine.key) then
+                for _, p in ipairs(self:SetPhases(set)) do
+                    p.list.chars[key or self.charKey] = nil
+                end
+            end
+        end
+    end
     for _, p in ipairs(self:PhaseLists(list) or {}) do
         if p.list ~= list then
             p.list.chars[key or self.charKey] = nil
@@ -952,7 +1039,7 @@ end
 
 -- Seeds that left the addon -> the seed that takes their place, false = none. Each old list is deleted once; who
 -- used or showed it uses or shows the new one.
--- 0.22.0: only MythicSim's lists are left, next to TierList's own leveling lists and your own.
+-- 0.22.0: only MythicSim's lists are left (0.24.0: and Wowhead's new ones, other ids), next to TierList's own leveling lists and your own.
 TL.RETIRED_SEEDS = {
     ["tierlist-arcane-mage-leveling"] = false, ["tierlist-arcane-mage-leveling-27"] = false,
     ["tierlist-frost-mage-leveling-1"] = false, ["tierlist-frost-mage-leveling-21"] = false,
@@ -1169,7 +1256,8 @@ function TL:ApplySeeds()
         end
     end
     if quiet > 0 then
-        TL.Print(quiet .. " new MythicSim lists, for every class and build: /tl, then click a class and a build.")
+        TL.Print(quiet .. " new ready-made lists for every class and build: /tl, then click a class and a build. The buttons " ..
+            "\"MythicSim\" and \"Wowhead\" switch between the two sources.")
     end
     -- Items added to a seed later (seed.version, seed.added[version] = { ids }) go into the list made
     -- from an older version once; items the player removed before are not touched.
@@ -2099,7 +2187,7 @@ SlashCmdList["TIERLIST"] = function(msg)
                 chars[#chars + 1] = TL:CharName(key)
             end
             -- ready-made lists that nobody uses are only counted
-            if l ~= active and #chars == 0 and TL.IsMythic(l) then
+            if l ~= active and #chars == 0 and TL.IsGuide(l) then
                 hidden = hidden + 1
             else
             TL.Print((l == active and "> " or "  ") .. TL:ListName(l) .. " (" .. TL:CountItems(l) .. " items" ..
@@ -2107,7 +2195,7 @@ SlashCmdList["TIERLIST"] = function(msg)
             end
         end
         if hidden > 0 then
-            TL.Print("and " .. hidden .. " MythicSim lists nobody uses.")
+            TL.Print("and " .. hidden .. " ready-made lists nobody uses.")
         end
     elseif cmd == "use" then
         local want = rest:lower()

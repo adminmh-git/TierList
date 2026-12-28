@@ -52,14 +52,14 @@ function Talents.Parse(str, class)
     return ranks, points
 end
 
--- The talents of a list's build: talent string, class, set. nil for lists without a MythicSim build;
--- false when MythicSim names none (healers).
+-- The talents of a list's build: talent string, class, whose build it is if not the list's own source (0.24.0: Wowhead's
+-- gear guides name none, their lists show MythicSim's). nil for other lists; false when there are none (healers).
 function Talents.Of(list)
     local set = list and TL:SetOf(list)
-    if not set or not TL.IsMythic(list) then
+    if not set or not TL.IsGuide(list) then
         return nil
     end
-    return set.talents or false, set.class
+    return set.talents or false, set.class, set.talentsFrom
 end
 
 local function Plain(v)
@@ -364,7 +364,7 @@ function Talents.Update(list, top)
         UI.talentView = CreateView(parent)
     end
     local view = UI.talentView
-    local str, class = Talents.Of(list)
+    local str, class, from = Talents.Of(list)
     if str == nil then
         bar:Hide()
         view:Hide()
@@ -379,14 +379,14 @@ function Talents.Update(list, top)
     bar.text:ClearAllPoints()
     if not str then
         bar.text:SetPoint("LEFT", 2, 0)
-        bar.text:SetText(GREY .. "MythicSim names no talents for this build.|r")
+        bar.text:SetText(GREY .. "No talents known for this build.|r")
         view:Hide()
         return top + 25, false
     end
     local want, points = Talents.Parse(str, class)
     local own = Talents.Own(class)
     bar.text:SetPoint("LEFT", bar.button, "RIGHT", 10, 0)
-    bar.text:SetText(Talents.Text(class, points))
+    bar.text:SetText(Talents.Text(class, points) .. (from and (GREY .. "  (" .. from .. "'s build)|r") or ""))
     if own then
         local have, all = Talents.Match(want, own)
         bar.own:SetText((have == all and GREEN or ORANGE) .. "You: " .. have .. " of " .. all .. " points|r")

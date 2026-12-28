@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.24.0
+
+- **New: Wowhead lists for every class and spec.** 62 ready-made lists for 31 builds from Wowhead's "Best in Slot Gear" guides (as of December 28), each with a pre-raid and a raid list. Healers now have raid lists too.
+- **Switch between MythicSim and Wowhead.** Two new buttons next to **Pre-Raid** and **Raid** show the same build and phase from the other source. If your character uses the build, tooltips, alerts and the dungeon pop-up follow. Only one of the two counts at a time.
+- MythicSim stays the source you start with, and nothing changes for your characters until you click **Wowhead**.
+- S is the guide's set and everything it ranks "BiS", A is close to that, B is good or best only against some enemies, C is the rest. Hover an item for the guide's own word.
+- Wowhead's pre-raid lists leave out raid drops. The Holy Paladin guide has no pre-raid set: there S is the first item per slot that needs no raid.
+- Gear that only one faction can get is only added for yours. If the guide's best item belongs to the other faction, you get its counterpart or the next best one.
+- Enchants come from the guides. The Retribution, Affliction and Demonology guides have none, so those lists show MythicSim's. Talents are MythicSim's for all Wowhead lists.
+- 97 items were added to the item data, most of them raid drops with their boss.
+- Restart the game after updating. A `/reload` does not load the new files.
+
 ## 0.23.0
 
 - **Talents.** Below the build buttons you see how a build spends its points, for example "Assassination 21 / Combat 30 / Subtlety 0".

@@ -631,6 +631,18 @@ function UI:Create()
         b:Hide()
         self.phaseBtns[i] = b
     end
+    -- where the ready-made builds come from (0.24.0), right of the phases
+    self.sourceBtns = {}
+    for i, s in ipairs(TL.SOURCES) do
+        local b = Btn(lv, s.label, 24 + 6 * #s.label)
+        b.source = s.key
+        b:SetScript("OnClick", function() TL:SetSource(s.key) end)
+        Tip(b, s.label, (s.key == "wowhead" and "Lists from Wowhead's class guides, each written by a player of that class: ranked by experience, with more " ..
+            "alternatives. " or "Lists from MythicSim: every item simulated, sorted by how much DPS or HPS it costs you. ") ..
+            "Switches to the same build and phase from this source. If your character uses the build, tooltips, alerts and " ..
+            "the dungeon pop-up follow.")
+        self.sourceBtns[i] = b
+    end
     -- list info between the class icons and the menus (0.18.2): two lines that never wrap - "80 items - Mage" and the
     -- head of the build ("Level 60 Arcane/Fire Mage"), cut with "..." when too long. The long build
     -- texts of the ready-made lists used to wrap over the buttons and the first slot rows.
@@ -756,6 +768,11 @@ function UI:UpdatePicker(list)
     if list and list.class then
         self.lastShown[class] = list.id
     end
+    -- a list of the other source was opened from somewhere else (another character, a menu, /tl use): follow it
+    local set = TL:SetOf(list)
+    if set and set.source then
+        TL.db.window.source = set.source
+    end
     local r, g, bl = Skin.Accent()
     for _, b in ipairs(self.classBtns) do
         local on = b.class == class
@@ -838,6 +855,21 @@ function UI:UpdatePicker(list)
             last = b
         end
     end
+    -- leveling lists are TierList's own, there is nothing to switch
+    for i, b in ipairs(self.sourceBtns) do
+        -- (TL.Wowhead is missing after an update with /reload: new files need a restart of the game)
+        b:SetShown(TL.Wowhead ~= nil and not tree and not (set and set.leveling))
+        b:ClearAllPoints()
+        b:SetPoint("LEFT", last or self.row3, last and "RIGHT" or "LEFT", last and (i == 1 and 14 or 2) or 0, 0)
+        if b.source == TL:Source() then
+            b:LockHighlight()
+        else
+            b:UnlockHighlight()
+        end
+        if b:IsShown() then
+            last = b
+        end
+    end
     self.search:ClearAllPoints()
     self.search:SetPoint("LEFT", last or self.row3, last and "RIGHT" or "LEFT", last and 14 or 6, 0)
     self.search:SetPoint("RIGHT", self.scopeList, "LEFT", -8, 0)
@@ -849,7 +881,7 @@ function UI:PickClass(class)
     local last = self.lastShown[class] and TL:GetList(self.lastShown[class])
     local build = TL:DefaultBuild(class)
     if last and last.class == class then
-        TL:SetActiveList(last.id)
+        TL:SetActiveList(TL:InSource(last, TL:Source()).id) -- the source picked last stays
     elseif build then
         TL:SetActiveList(TL:BuildPhase(build).id)
     else
@@ -1419,7 +1451,7 @@ function UI:ShowItemMenu(anchor, d)
         for _, other in ipairs(TL:SortedLists()) do
             -- 0.21.0: not every list there is - own lists, lists a character uses and guides of this class
             if other.id ~= list.id and (not other.seedId or next(other.chars)
-                or (other.class == list.class and not TL.IsMythic(other))) then
+                or (other.class == list.class and not TL.IsGuide(other))) then
                 entries[#entries + 1] = {
                     text = "Copy to " .. TL:ListName(other) .. (other.items[id] and (" (is " .. TL.TierText(other.items[id].tier) .. ")") or ""),
                     func = function()
@@ -1444,10 +1476,10 @@ function UI.ListTip(l)
         if l.build and l.build ~= "" then
             tt:AddLine(l.build, 0.8, 0.8, 0.8, true)
         end
-        local str, class = TL.Talents.Of(l)
+        local str, class, from = TL.Talents.Of(l)
         if str then
             local _, points = TL.Talents.Parse(str, class)
-            tt:AddLine("Talents: " .. TL.Talents.Text(class, points), 1, 1, 1)
+            tt:AddLine("Talents: " .. TL.Talents.Text(class, points) .. (from and (" (" .. from .. "'s build)") or ""), 1, 1, 1)
         end
         if l.spec then
             local role = ""
