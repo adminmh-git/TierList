@@ -626,8 +626,15 @@ function UI:Create()
                 TL:SetPhase(l)
             end
         end)
-        Tip(b, "Phase", "Switches this build between its lists. If your character uses the build, tooltips, alerts and " ..
-            "the dungeon pop-up follow the phase you pick here.")
+        b:HookScript("OnEnter", function(self)
+            GameTooltip:SetOwner(self, "ANCHOR_TOP")
+            GameTooltip:AddLine(self:GetText() or "Phase", 1, 1, 1)
+            GameTooltip:AddLine(self.listId and "Switches this build between its lists. If your character uses the build, " ..
+                "tooltips, alerts and the dungeon pop-up follow the phase you pick here."
+                or (self.source or "This source") .. " has no such list for this build.", nil, nil, nil, true)
+            GameTooltip:Show()
+        end)
+        b:HookScript("OnLeave", function() GameTooltip:Hide() end)
         b:Hide()
         self.phaseBtns[i] = b
     end
@@ -839,15 +846,30 @@ function UI:UpdatePicker(list)
     self.scroll:SetPoint("TOPLEFT", self.listView, "TOPLEFT", 12, -top - 28)
 
     local phases = TL:PhaseLists(list) or {}
+    -- 0.24.1: MythicSim has no raid lists for healers. Both buttons stay where they are, the missing one is grey;
+    -- they used to vanish when switching the source.
+    local sourceLabel
+    if set and set.source then
+        local have = {}
+        for _, p in ipairs(TL:SetPhases(set)) do
+            have[p.label] = p
+        end
+        phases = { have["Pre-Raid"] or { label = "Pre-Raid" }, have["Raid"] or { label = "Raid" } }
+        for _, s in ipairs(TL.SOURCES) do
+            sourceLabel = s.key == set.source and s.label or sourceLabel
+        end
+    end
     local last
     for i, b in ipairs(self.phaseBtns) do
         local p = phases[i]
         b:SetShown(p ~= nil and not tree)
-        b.listId = p and p.list.id
+        b.listId = p and p.list and p.list.id
+        b.source = sourceLabel
         if p then
+            b:SetAlpha(p.list and 1 or 0.4)
             b:SetText(p.label)
             b:SetWidth(24 + 6 * #p.label)
-            if p.list == list then
+            if p.list and p.list == list then
                 b:LockHighlight()
             else
                 b:UnlockHighlight()

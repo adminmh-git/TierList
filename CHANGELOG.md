@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.24.1
+
+- **Fixed:** the **Pre-Raid** and **Raid** buttons no longer disappear when you switch a healer build to MythicSim. MythicSim has no raid lists for healers, so **Raid** is grey there, and its tooltip says why. Wowhead has raid lists for them.
+
 ## 0.24.0
 
 - **New: Wowhead lists for every class and spec.** 62 ready-made lists for 31 builds from Wowhead's "Best in Slot Gear" guides (as of December 28), each with a pre-raid and a raid list. Healers now have raid lists too.
