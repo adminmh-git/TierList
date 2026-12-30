@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.25.1
+
+- **The search shows what you already have.** Next to the hits, each slot in **This list** now shows what you wear ("equipped") and what you have in your bags or bank, in list order. You see it even when every hit of that slot is hidden because yours is better.
+- Something you wear that is not on the list comes first in its slot, marked "not on this list". Click **+** to add it.
+
 ## 0.25.0
 
 - **Items worse than yours no longer get in the way.** If you already have a better item for a slot, the search in **This list**, the dungeon pop-up, the overview's dungeon drops and the minimap tooltip leave the worse ones out. Example: you wear Spellweaver's Turban and search for "strat", so Crimson Felt Hat is not shown.

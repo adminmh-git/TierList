@@ -1263,6 +1263,14 @@ function UI:SetItem(r, d)
         r.down:Hide()
         r.del:Hide()
         r.add:Show()
+    elseif not e then
+        -- worn, but not on the list: nothing to move or remove, + adds it
+        r.place:SetText("")
+        r.source:SetText("not on this list" .. GREY .. "  |  " .. TL:SourceShort(id) .. "|r")
+        r.up:Hide()
+        r.down:Hide()
+        r.del:Hide()
+        r.add:Show()
     else
         r.place:SetText("#" .. (d.place or "?"))
         r.source:SetText(TL:SourceShort(id))
@@ -1270,6 +1278,33 @@ function UI:SetItem(r, d)
         r.up:SetShown(not d.first)
         r.down:SetShown(not d.last)
     end
+end
+
+-- 0.25.1: what the character has for a slot, next to the search hits: listed pieces (worn, bags, bank) in list
+-- order, and before them worn ones the list does not know. `items` = every row of the slot, `shown` = the hits.
+local function WithOwn(list, slot, items, shown)
+    if list.class and list.class ~= TL.playerClass then
+        return shown
+    end
+    local out, hit = {}, {}
+    for _, row in ipairs(shown) do
+        hit[row.id] = true
+    end
+    for _, inv in ipairs(slot.inv) do
+        local id = TL.equipped and TL.equipped[inv]
+        if id and not TL:Entry(list, id) then
+            out[#out + 1] = { id = id, own = true }
+        end
+    end
+    for _, row in ipairs(items) do
+        if hit[row.id] then
+            out[#out + 1] = row
+        elseif TL:Owned(row.id) then
+            row.own = true
+            out[#out + 1] = row
+        end
+    end
+    return out
 end
 
 function UI:BuildRows()
@@ -1299,6 +1334,7 @@ function UI:BuildRows()
     for _, slot in ipairs(TL.SLOTS) do
         local items = TL:SlotItems(list, slot.key)
         local shown = {}
+        local hits = 0 -- hidden ones too
         for i, row in ipairs(items) do
             row.place = i
             row.better = TL:BetterOwned(list, row.id, index)
@@ -1311,11 +1347,15 @@ function UI:BuildRows()
                     or slot.label:lower():find(q, 1, true) then
                     local hide = row.better and TL.db.settings.hideWorse and not TL:IsEquipped(row.id)
                     worse = worse + (hide and 1 or 0)
+                    hits = hits + 1
                     if not hide or self.showWorse then
                         shown[#shown + 1] = row
                     end
                 end
             end
+        end
+        if hits > 0 then
+            shown = WithOwn(list, slot, items, shown)
         end
         local showHeader = (#shown > 0) or (q == "" and slot.key ~= "OTHER")
         if showHeader then
@@ -1325,7 +1365,7 @@ function UI:BuildRows()
             if not collapsed then
                 for i, row in ipairs(shown) do
                     rows[#rows + 1] = {
-                        type = "item", id = row.id, e = row.e, place = row.place, list = list, better = row.better,
+                        type = "item", id = row.id, e = row.e, place = row.place, list = list, better = row.better, own = row.own,
                         first = (row.place == 1), last = (row.place == #items),
                     }
                 end
