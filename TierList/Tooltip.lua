@@ -23,7 +23,7 @@ local function UpgradeLine(list, id)
         local over = (worn and ("your " .. TL.TierText(worn.tier))) or (wornId and "an unlisted item") or "an empty slot"
         return GREEN .. "Upgrade|r" .. GREY .. " over |r" .. over
     elseif up == false then
-        return GREY .. "No upgrade - you wear |r" .. (worn and TL.TierText(worn.tier) or (GREY .. "something better|r"))
+        return GREY .. "No upgrade - you " .. (wornId and not TL:IsEquipped(wornId) and "have" or "wear") .. " |r" .. (worn and TL.TierText(worn.tier) or (GREY .. "something better|r"))
     end
 end
 

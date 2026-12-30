@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.25.0
+
+- **Items worse than yours no longer get in the way.** If you already have a better item for a slot, the search in **This list**, the dungeon pop-up, the overview's dungeon drops and the minimap tooltip leave the worse ones out. Example: you wear Spellweaver's Turban and search for "strat", so Crimson Felt Hat is not shown.
+- A line above the search results says how many items are hidden. Click it to show them.
+- The full list and **All items** still show everything. Items you have better ones for are grey and marked "have better". Hover one to see which item is better.
+- **Switch it off** under **Options > Hide items worse than yours**, or with `/tl worse`.
+- "Better" follows the order of your list. Worn items count, and so do items in your bags and bank that you have the level for (open the bank once per character). If an item you have is not on the list, nothing is hidden because of it.
+- Rings, trinkets and one-hand weapons of dual-wielding classes need two better ones. One-handers and two-handers are not compared with each other.
+- With a pre-raid list, pieces from the same build's raid list count as better.
+- **Fixed:** the loot banner no longer says "NEED!" when a better item is in your bags or bank.
+
 ## 0.24.1
 
 - **Fixed:** the **Pre-Raid** and **Raid** buttons no longer disappear when you switch a healer build to MythicSim. MythicSim has no raid lists for healers, so **Raid** is grey there, and its tooltip says why. Wowhead has raid lists for them.

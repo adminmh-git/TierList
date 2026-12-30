@@ -600,6 +600,7 @@ function UI:Create()
     end
     search:HookScript("OnTextChanged", function(self)
         UI.query = self:GetText() or ""
+        UI.showWorse = nil -- each search starts with the setting again
         UI:Refresh()
     end)
     self.search = search
@@ -949,6 +950,9 @@ local function RowOnEnter(self)
     if note then
         GameTooltip:AddLine(note, 0.5, 0.75, 1, true)
     end
+    if d.better then
+        GameTooltip:AddLine("You have better: " .. TL:ColoredName(d.better), 0.6, 0.6, 0.6, true)
+    end
     GameTooltip:Show()
 end
 
@@ -959,6 +963,10 @@ local function RowOnClick(self, button)
     end
     if d.type == "header" then
         if d.hint then
+            if d.worse then
+                UI.showWorse = not UI.showWorse or nil
+                UI:Refresh()
+            end
             return
         end
         if button == "LeftButton" and not CursorItem() then
@@ -1221,10 +1229,17 @@ function UI:SetItem(r, d)
     end
     local owned = TL:Owned(id)
     local stateText = ""
+    -- 0.25.0: greyed out while the character has better ones
+    local dim = d.better and not (owned and owned.equipped) and 0.45 or 1
+    r.icon:SetAlpha(dim)
+    r.name:SetAlpha(dim)
+    r.source:SetAlpha(dim)
     if owned and owned.equipped then
         stateText = GREEN .. "equipped|r"
     elseif owned then
         stateText = YELLOW .. "in " .. TL.OwnedWhere(owned, true) .. "|r"
+    elseif d.better then
+        stateText = GREY .. "have better|r"
     elseif d.search and e then
         stateText = GREY .. "in list|r"
     end
@@ -1261,13 +1276,15 @@ function UI:BuildRows()
     local rows = {}
     local list = TL:GetActiveList()
     local q = TL.Trim(self.query):lower()
+    local index = TL:OwnedIndex(list)
     if self.scope == "all" then
         if q == "" then
             rows[1] = { type = "header", hint = true, text = "Type a name or item ID above to search every item TierList knows." }
             return rows
         end
         for _, id in ipairs(TL:SearchAll(q, 120)) do
-            rows[#rows + 1] = { type = "item", id = id, e = list and TL:Entry(list, id), search = true }
+            rows[#rows + 1] = { type = "item", id = id, e = list and TL:Entry(list, id), search = true,
+                better = list and TL:BetterOwned(list, id, index) }
         end
         if #rows == 0 then
             rows[1] = { type = "header", hint = true, text = "Nothing found. Item IDs always work: type the number." }
@@ -1278,11 +1295,13 @@ function UI:BuildRows()
         rows[1] = { type = "header", hint = true, text = "No list yet. Pick a build above, or make your own with Lists > New list." }
         return rows
     end
+    local worse = 0 -- search hits the character has better items for
     for _, slot in ipairs(TL.SLOTS) do
         local items = TL:SlotItems(list, slot.key)
         local shown = {}
         for i, row in ipairs(items) do
             row.place = i
+            row.better = TL:BetterOwned(list, row.id, index)
             if q == "" then
                 shown[#shown + 1] = row
             else
@@ -1290,7 +1309,11 @@ function UI:BuildRows()
                 local src = TL:SourceShort(row.id):lower()
                 if name:find(q, 1, true) or src:find(q, 1, true) or tostring(row.id) == q
                     or slot.label:lower():find(q, 1, true) then
-                    shown[#shown + 1] = row
+                    local hide = row.better and TL.db.settings.hideWorse and not TL:IsEquipped(row.id)
+                    worse = worse + (hide and 1 or 0)
+                    if not hide or self.showWorse then
+                        shown[#shown + 1] = row
+                    end
                 end
             end
         end
@@ -1302,14 +1325,19 @@ function UI:BuildRows()
             if not collapsed then
                 for i, row in ipairs(shown) do
                     rows[#rows + 1] = {
-                        type = "item", id = row.id, e = row.e, place = row.place, list = list,
+                        type = "item", id = row.id, e = row.e, place = row.place, list = list, better = row.better,
                         first = (row.place == 1), last = (row.place == #items),
                     }
                 end
             end
         end
     end
-    if q ~= "" and #rows == 0 then
+    if worse > 0 then
+        local what = worse == 1 and "1 item" or (worse .. " items")
+        table.insert(rows, 1, { type = "header", hint = true, worse = worse, text = self.showWorse
+            and ("|cffffd100Click here to hide " .. what .. " again|r" .. GREY .. " - you have better.|r")
+            or (GREY .. what .. " hidden, you have better. |r|cffffd100Click here to show " .. (worse == 1 and "it" or "them") .. ".|r") })
+    elseif q ~= "" and #rows == 0 then
         rows[1] = { type = "header", hint = true, text = "Nothing in this list matches. Try \"All items\"." }
     end
     return rows
@@ -1560,6 +1588,12 @@ function UI:ShowOptionsMenu(anchor)
         { text = "Chat messages", checked = s.chat, func = toggle("chat"), keepOpen = true },
         { text = "Tooltip lines", checked = s.tooltip, func = toggle("tooltip"), keepOpen = true },
         { text = "Dungeon pop-up", checked = s.popup, func = toggle("popup"), keepOpen = true },
+        { text = "Hide items worse than yours", checked = s.hideWorse, keepOpen = true,
+          func = function()
+              s.hideWorse = not s.hideWorse
+              TL:Changed()
+              UI:ShowOptionsMenu(anchor)
+          end },
         { text = "Overview (stays open)", checked = TL.Alerts.Overview.IsOn(), keepOpen = true,
           func = function()
               TierList_ToggleOverview()

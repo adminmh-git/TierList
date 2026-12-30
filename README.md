@@ -31,6 +31,7 @@ New versions then appear under **My Addons** like any other addon. Click **Updat
 - **Enchants.** Ready-made lists show the best enchant next to each slot name, and a cheaper option after a coin and "cheaper:". For the MythicSim and Wowhead lists the cheaper option is TierList's own pick: the same kind of stat one step smaller. Hover either one for details. Click it to search the Auction House (Auctionator or Blizzard's search), and shift-click it to link it in chat.
 - **Tooltips** show an item's tier on the lists you use and where it comes from: boss and dungeon, quest, vendor and cost, crafting, or Auction House for BoE items.
 - **Loot alerts.** When an item from your list drops in a group, a banner tells you to roll Need. Offspec lists say "Greed" instead.
+- **Items worse than yours.** The search in a list and the dungeon pop-up leave out items when you already have a better one from the list, worn or in your bags or bank. The full list shows them in grey. Switch this off under **Options** or with `/tl worse`.
 - **Main spec and offspec.** Each list can be tied to a talent tree. Edit the list to set this, and use `/tl spec` to check what the addon detected.
 - **Import and export.** Lists can be shared as text. `/tl import` also reads wowsims gear and Sixty Upgrades sets.
 - `/tl version` shows your version. TierList users in the same group or guild tell each other their versions, so an old copy prints once that a newer one is out.

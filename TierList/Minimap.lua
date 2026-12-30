@@ -31,8 +31,9 @@ function Button.DropsHere()
     end
     local canon = (TL.InstanceAlias and TL.InstanceAlias[name:lower()]) or name
     local hits = {}
+    local index = TL.db.settings.hideWorse and TL:OwnedIndex(list)
     for id, e in pairs(list.items) do
-        if TL:SourceZone(id) == canon and not TL:IsEquipped(id) then
+        if TL:SourceZone(id) == canon and not TL:IsEquipped(id) and not (index and TL:BetterOwned(list, id, index)) then
             hits[#hits + 1] = { id = id, e = e }
         end
     end

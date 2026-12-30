@@ -174,7 +174,7 @@ function Alerts.ShowBanner(id, hit, context)
     elseif hit.upgrade then
         wornText = GREEN .. "upgrade|r over " .. (hit.wornId and (TL:ColoredName(hit.wornId) .. " " .. (worn and TL.TierText(worn.tier) or GREY .. "unranked|r")) or "an empty slot")
     else
-        wornText = "not an upgrade, you wear " .. (hit.wornId and (TL:ColoredName(hit.wornId) .. " " .. (worn and TL.TierText(worn.tier) or "")) or "?")
+        wornText = "not an upgrade, you " .. (hit.wornId and not TL:IsEquipped(hit.wornId) and "have " or "wear ") .. (hit.wornId and (TL:ColoredName(hit.wornId) .. " " .. (worn and TL.TierText(worn.tier) or "")) or "?")
     end
     banner.sub:SetText(ListLabel(hit.list) .. GREY .. " - |r" .. wornText)
     banner.left = 9
@@ -570,7 +570,7 @@ local function Render(f, title, rows)
     f:SetHeight(top + 12 + shown * 18)
 end
 
-local function InstanceRows(hits)
+local function InstanceRows(hits, hidden)
     local rows = {}
     for _, h in ipairs(hits) do
         local d = TL.ItemDB[h.id]
@@ -582,13 +582,18 @@ local function InstanceRows(hits)
         rows[#rows + 1] = { id = h.id, text = TL.TierText(h.entry.tier) .. " " .. TL:ColoredName(h.id) .. state .. GREY ..
             "  " .. (who or "") .. (rate and string.format(" %.0f%%", rate) or "") .. "|r" .. off }
     end
+    if (hidden or 0) > 0 then
+        -- above the "... and n more" line of a long list
+        table.insert(rows, math.min(#rows + 1, MAX_LINES - 1), { text = GREY .. "+ " .. hidden ..
+            " not shown: you have better (Options in /tl)|r" })
+    end
     return rows
 end
 
-function Alerts.ShowInstancePopup(instanceName, hits)
+function Alerts.ShowInstancePopup(instanceName, hits, hidden)
     local f = GetPopup()
     f.tabs:Hide() -- the short dungeon pop-up has no slot tabs; Pin turns it into the overview with tabs
-    Render(f, "|cff33ff99TierList|r - " .. #hits .. " of your items drop in " .. instanceName, InstanceRows(hits))
+    Render(f, "|cff33ff99TierList|r - " .. #hits .. " of your items drop in " .. instanceName, InstanceRows(hits, hidden))
     f.left = 25
     f:SetAlpha(1)
     f:Show()
@@ -608,21 +613,31 @@ end
 
 -- The list items of this character that drop in an instance: one row per item; a main-spec list beats an
 -- offspec one, then the first (active) list. Main spec first, then by tier.
+-- 0.25.0: a list where the character has better items does not count; second result = items left out that way.
 local function InstanceHits(canon)
-    local hits, seen = {}, {}
+    local hits, seen, worse = {}, {}, {}
     for _, list in ipairs(TL:ListsForChar()) do
         local off = TL:IsOffspec(list)
+        local index = TL.db.settings.hideWorse and TL:OwnedIndex(list)
         for id, e in pairs(list.items) do
             local h = seen[id]
             if (not h or (h.offspec and not off)) and TL:SourceZone(id) == canon and not TL:IsEquipped(id) then
-                if not h then
-                    h = { id = id }
-                    seen[id] = h
-                    hits[#hits + 1] = h
+                if index and TL:BetterOwned(list, id, index) then
+                    worse[id] = true
+                else
+                    if not h then
+                        h = { id = id }
+                        seen[id] = h
+                        hits[#hits + 1] = h
+                    end
+                    h.entry, h.list, h.offspec = e, list, off
                 end
-                h.entry, h.list, h.offspec = e, list, off
             end
         end
+    end
+    local hidden = 0
+    for id in pairs(worse) do
+        hidden = hidden + (seen[id] and 0 or 1)
     end
     table.sort(hits, function(a, b)
         if a.offspec ~= b.offspec then
@@ -634,7 +649,7 @@ local function InstanceHits(canon)
         end
         return a.id < b.id
     end)
-    return hits
+    return hits, hidden
 end
 Alerts.InstanceHits = InstanceHits
 
@@ -734,9 +749,12 @@ function Overview.Refresh()
         return
     end
     local canon = CurrentInstance()
-    local hits = canon and InstanceHits(canon)
+    local hits, hidden
+    if canon then
+        hits, hidden = InstanceHits(canon)
+    end
     if hits and #hits > 0 then
-        Render(f, "|cff33ff99TierList|r - " .. #hits .. " of your items drop in " .. canon, InstanceRows(hits))
+        Render(f, "|cff33ff99TierList|r - " .. #hits .. " of your items drop in " .. canon, InstanceRows(hits, hidden))
     elseif list then
         Render(f, "|cff33ff99TierList|r - " .. TL:ListName(list) .. ": level " .. level, UpgradeRows(list, level))
     else
@@ -823,11 +841,11 @@ local function CheckInstance()
         return
     end
     lastInstance = canon
-    local hits = InstanceHits(canon)
+    local hits, hidden = InstanceHits(canon)
     if #hits == 0 then
         return
     end
-    Alerts.ShowInstancePopup(canon, hits)
+    Alerts.ShowInstancePopup(canon, hits, hidden)
 end
 
 TL:On("PLAYER_ENTERING_WORLD", function()

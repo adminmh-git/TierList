@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.24.1"
+TL.VERSION = "0.25.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -173,6 +173,7 @@ local DEFAULT_SETTINGS = {
     chat = true,          -- chat line with alerts and loot
     tooltip = true,       -- TierList lines in item tooltips (only lists the character uses, since 0.9.2)
     popup = true,         -- "drops here" pop-up when entering a dungeon or raid
+    hideWorse = true,     -- search and dungeon pop-up leave out items when the character has better ones (0.25.0)
 }
 
 -- ---------------------------------------------------------------------------
@@ -1680,7 +1681,97 @@ function TL:WornInSlot(list, slotKey)
     return worstRank, worstId
 end
 
+-- Better items the character already has: worn, in the bags or in the bank (0.25.0).
+-- A main-hand item is only compared with others of the same kind (two-hand or one-hand), and a one-hander
+-- of a class that can dual wield needs two better ones, like rings and trinkets.
+local DUAL_WIELD = { ROGUE = true, WARRIOR = true, HUNTER = true, SHAMAN = true }
+
+local function IsTwoHand(id)
+    return TL:EquipLoc(id) == "INVTYPE_2HWEAPON"
+end
+
+-- The raid list of a pre-raid list's build: it ranks raid pieces the pre-raid list does not know.
+local function RaidList(self, list)
+    local phases = self:PhaseLists(list)
+    if phases and phases[1].list == list and phases[2].label == "Raid" then
+        return phases[2].list
+    end
+end
+
+-- What the character has of a list: { [slotKey] = { { id, rank }, ... } }, best first. Raid pieces that only
+-- the raid list knows come first (rank below 0). Pass a slotKey to read one slot only.
+function TL:OwnedIndex(list, slotKey)
+    local index = {}
+    if not list or (list.class and list.class ~= self.playerClass) then
+        return index
+    end
+    local level = self:PlayerLevel() or 60
+    local function collect(from, offset)
+        for id, e in pairs(from.items) do
+            local key = self:SlotKeyFor(id, e)
+            if (not slotKey or key == slotKey) and (from == list or not self:Entry(list, id)) then
+                local o = self:Owned(id)
+                local d = o and self.ItemDB and self.ItemDB[id]
+                -- something in the bags that needs a higher level is no help yet
+                if o and (o.equipped or not d or (d[3] or 1) <= level) then
+                    index[key] = index[key] or {}
+                    table.insert(index[key], { id = id, rank = self:RankValue(from, id) + offset })
+                end
+            end
+        end
+    end
+    collect(list, 0)
+    local raid = RaidList(self, list)
+    if raid then
+        collect(raid, -TL.UNRANKED)
+    end
+    for _, rows in pairs(index) do
+        table.sort(rows, function(a, b)
+            if a.rank ~= b.rank then
+                return a.rank < b.rank
+            end
+            return a.id < b.id
+        end)
+    end
+    return index
+end
+
+-- The better item that makes this one useless, nil when it is still worth having. Rings and trinkets need two
+-- better ones; then it is the weaker of the two. `index` = TL:OwnedIndex(list), when asking for many items.
+function TL:BetterOwned(list, id, index)
+    local e, listed = self:Entry(list, id)
+    if not e then
+        return nil
+    end
+    local slotKey = self:SlotKeyFor(listed, e)
+    local slot = TL.SLOT_BY_KEY[slotKey]
+    if not slot or #slot.inv == 0 then
+        return nil
+    end
+    index = index or self:OwnedIndex(list, slotKey)
+    local want = #slot.inv
+    local main = slotKey == "MAINHAND"
+    if main and self:EquipLoc(listed) == "INVTYPE_WEAPON" and DUAL_WIELD[self.playerClass or ""] then
+        want = 2
+    end
+    local rank = self:RankValue(list, listed)
+    local n = 0
+    for _, o in ipairs(index[slotKey] or {}) do
+        if o.rank >= rank then
+            break
+        end
+        if not main or IsTwoHand(o.id) == IsTwoHand(listed) then
+            n = n + 1
+            if n >= want then
+                return o.id
+            end
+        end
+    end
+end
+
 -- Is this item an upgrade over what is worn, judged by the list? Returns isUpgrade, wornId, wornRank.
+-- 0.25.0: a better one in the bags or bank, or a raid piece from the build's raid list, also means "no";
+-- wornId is that item then.
 function TL:UpgradeInfo(list, id)
     local e = self:Entry(list, id)
     if not e then
@@ -1694,7 +1785,12 @@ function TL:UpgradeInfo(list, id)
     if self:IsEquipped(id) then
         return false, id, self:RankValue(list, id)
     end
-    return self:RankValue(list, id) < wornRank, wornId, wornRank
+    local up = self:RankValue(list, id) < wornRank
+    local better = up and self:BetterOwned(list, id)
+    if better then
+        return false, better, self:RankValue(list, better)
+    end
+    return up, wornId, wornRank
 end
 
 -- ---------------------------------------------------------------------------
@@ -2126,6 +2222,7 @@ local SETTING_CMDS = {
     chat = { "chat", "chat messages" },
     tooltip = { "tooltip", "tooltip lines" },
     popup = { "popup", "dungeon pop-up" },
+    worse = { "hideWorse", "hide items worse than yours" },
 }
 
 local function Help()
@@ -2142,7 +2239,7 @@ local function Help()
         "/tl test - show a test alert",
         "/tl minimap - show or hide the minimap button",
         "/tl version - your version and whether a newer one is out",
-        "/tl alerts | sound | chat | tooltip | popup - switch options on/off",
+        "/tl alerts | sound | chat | tooltip | popup | worse - switch options on/off",
     }
     for _, l in ipairs(lines) do
         TL.Print("  " .. l)
@@ -2244,6 +2341,7 @@ SlashCmdList["TIERLIST"] = function(msg)
         local key, label = SETTING_CMDS[cmd][1], SETTING_CMDS[cmd][2]
         TL.db.settings[key] = not TL.db.settings[key]
         TL.Print(label .. ": " .. (TL.db.settings[key] and "|cff00ff00on|r" or "|cffff5555off|r"))
+        TL:Changed()
     else
         Help()
     end
