@@ -464,6 +464,9 @@ local function InsertChatLink(link)
 end
 
 -- Item on the cursor (dragged from bags or the character sheet)
+UI.InsertChatLink = InsertChatLink
+UI.SmoothScroll = SmoothScroll
+
 local function CursorItem()
     local kind, id, link = GetCursorInfo()
     if kind == "item" then
@@ -542,6 +545,18 @@ function UI:Create()
         "the items of your list that drop there, everywhere else your next upgrades for your level and the ones " ..
         "coming up. Also: middle-click the minimap button, /tl overview, or a key binding.")
     self.overviewBtn = ovBtn
+
+    -- Shopping list for enchants (0.26.0, Shop.lua)
+    local shopBtn = Btn(f, "Shopping list", 116, 18)
+    shopBtn:SetPoint("LEFT", ovBtn, "RIGHT", 4, 0)
+    if lvl then
+        shopBtn:SetFrameLevel(lvl + 5)
+    end
+    shopBtn:SetScript("OnClick", function() TL.Shop.Toggle() end)
+    Tip(shopBtn, "Shopping list", "The enchants you picked, with their recipes and all materials added up. Click an " ..
+        "enchant next to a slot name to put it on the list. Also: /tl shop.")
+    self.shopBtn = shopBtn
+    self:UpdateShopButton()
 
     local lv = CreateFrame("Frame", nil, f)
     lv:SetAllPoints(f)
@@ -1001,7 +1016,7 @@ end
 local function EnchantButton(r, pick)
     local b = CreateFrame("Button", nil, r)
     b:SetHeight(HEAD_H - 4)
-    b:RegisterForClicks("LeftButtonUp")
+    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
     b.icon = b:CreateTexture(nil, "ARTWORK")
     b.icon:SetSize(14, 14)
     b.icon:SetPoint("LEFT", 0, 0)
@@ -1022,15 +1037,17 @@ local function EnchantButton(r, pick)
         end
     end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-    b:SetScript("OnClick", function()
+    b:SetScript("OnClick", function(_, button)
         local e = entry()
         if not e then
             return
         end
         if IsModifiedClick("CHATLINK") then
             InsertChatLink(TL.Enchant.Link(e))
-        else
+        elseif button == "RightButton" then
             TL.Enchant.Search(e[1])
+        else
+            TL.Shop.Add(e)
         end
     end)
     return b
@@ -1055,7 +1072,7 @@ local function CreateRow(content)
     r.headText:SetPoint("LEFT", r.toggle, "RIGHT", 6, 0)
     r.headText:SetJustifyH("LEFT")
     -- enchants of the slot on ready-made lists: the guide's best (0.9.3) and, after a coin and "cheaper:",
-    -- its cheaper option (0.9.4). Hover = the enchant, click = AH search, shift-click = link in chat.
+    -- its cheaper option (0.9.4). Hover = the enchant, click = shopping list (0.26.0), right-click = AH search, shift-click = link.
     r.ench = EnchantButton(r, TL.Enchant.Best)
     r.ench:SetPoint("LEFT", r.headText, "RIGHT", 14, 0)
     r.cheap = EnchantButton(r, TL.Enchant.Cheap)
@@ -1639,6 +1656,7 @@ function UI:ShowOptionsMenu(anchor)
               TierList_ToggleOverview()
               UI:ShowOptionsMenu(anchor)
           end },
+        { text = "Shopping list opens at the Auction House", checked = s.shopAuto, func = toggle("shopAuto"), keepOpen = true },
         { text = "Minimap button", checked = TL.MinimapButton and TL.MinimapButton:IsShown(), keepOpen = true,
           func = function()
               TL.MinimapButton:Toggle()
@@ -1655,6 +1673,13 @@ function UI:UpdateOverviewButton()
     end
 end
 
+function UI:UpdateShopButton()
+    if self.shopBtn then
+        local n = #TL.Shop.Items()
+        self.shopBtn:SetText("Shopping list" .. (n > 0 and (" (" .. n .. ")") or ""))
+    end
+end
+
 -- Right-click menu of the minimap button: switch list, main switches, hide the button.
 function UI:ShowQuickMenu(anchor)
     local s = TL.db.settings
@@ -1663,6 +1688,7 @@ function UI:ShowQuickMenu(anchor)
         { text = "TierList", isTitle = true },
         { text = "Open / close window", func = function() TierList_Toggle() end },
         { text = "Overview (stays open)", checked = TL.Alerts.Overview.IsOn(), func = function() TierList_ToggleOverview() end },
+        { text = "Enchant shopping list", func = function() TL.Shop.Toggle() end },
         { text = "Lists", isTitle = true },
     }
     for _, l in ipairs(TL:ListsForChar()) do

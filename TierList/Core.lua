@@ -2,7 +2,7 @@
 -- Core: saved data, lists, item facts, equipped/owned state, upgrade logic, events, slash commands.
 local ADDON, TL = ...
 _G.TierList = TL
-TL.VERSION = "0.25.1"
+TL.VERSION = "0.26.0"
 BINDING_HEADER_TIERLIST = "TierList"
 BINDING_NAME_TIERLIST_TOGGLE = "Open / close TierList"
 BINDING_NAME_TIERLIST_OVERVIEW = "Show / hide the overview (stays open)"
@@ -174,6 +174,7 @@ local DEFAULT_SETTINGS = {
     tooltip = true,       -- TierList lines in item tooltips (only lists the character uses, since 0.9.2)
     popup = true,         -- "drops here" pop-up when entering a dungeon or raid
     hideWorse = true,     -- search and dungeon pop-up leave out items when the character has better ones (0.25.0)
+    shopAuto = true,      -- the enchant shopping list opens with the Auction House when something is on it (0.26.0)
 }
 
 -- ---------------------------------------------------------------------------
@@ -2236,6 +2237,7 @@ local function Help()
         "/tl spec - your talent tree and which lists are main spec / offspec; /tl spec <name> | auto",
         "/tl restore - bring back old lists of yours that 0.22.0 took out",
         "/tl overview - show or hide the overview: it stays open (drops of the dungeon you are in, elsewhere your next upgrades)",
+        "/tl shop - show or hide the enchant shopping list (recipes and materials)",
         "/tl test - show a test alert",
         "/tl minimap - show or hide the minimap button",
         "/tl version - your version and whether a newer one is out",
@@ -2327,6 +2329,8 @@ SlashCmdList["TIERLIST"] = function(msg)
         TL.Print(TL.Spec.Describe())
     elseif cmd == "overview" or cmd == "pin" then
         TierList_ToggleOverview()
+    elseif cmd == "shop" then
+        TL.Shop.Toggle()
     elseif cmd == "test" then
         if TL.Alerts then
             TL.Alerts:Test()

@@ -1,5 +1,17 @@
 # Changelog
 
+## 0.26.0
+
+- **New: a shopping list for enchants.** Click an enchant next to a slot name and it goes on the list. The window shows each recipe and all materials added up, and it stays open while you shop.
+- Each material shows how many you have and need, and what the missing ones cost (prices from Auctionator). Bags and bank count, and so do stacks you bought at the Auction House that are still in your mailbox.
+- Click a material to search the Auction House for it. **Search all** looks for everything still missing (needs Auctionator).
+- Click an enchant twice if you need it twice, or use **+** and **-** in the list.
+- Armor kits, shield spikes and scopes are bought ready-made. Click **Buy** to switch to **Craft** and get the materials instead.
+- The list is shared by all your characters. It opens with the Auction House while something is on it. Switch that off under **Options**.
+- Open it with the **Shopping list** button at the top of the window, from the minimap button's right-click menu, or with `/tl shop`.
+- **Changed:** searching the Auction House for the enchant or its formula is now a **right-click**.
+- Restart the game once after this update: it adds new files, which a `/reload` does not load.
+
 ## 0.25.1
 
 - **The search shows what you already have.** Next to the hits, each slot in **This list** now shows what you wear ("equipped") and what you have in your bags or bank, in list order. You see it even when every hit of that slot is hidden because yours is better.

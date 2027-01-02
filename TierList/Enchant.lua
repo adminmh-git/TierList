@@ -163,8 +163,12 @@ function Enchant.Tooltip(tt, list, slotKey, entry)
     if src and src.source then
         tt:AddLine("From: " .. src.source, 0.6, 0.6, 0.6, true)
     end
-    tt:AddLine("Click: search the Auction House" .. (info.kind == "E" and " (finds the formula)" or "") ..
-        ". Shift-click: link in chat.", 0.6, 0.6, 0.6, true)
+    local on = TL.Shop and TL.Shop.Count(entry) or 0
+    if on > 0 then
+        tt:AddLine("On your shopping list: " .. on, 0.25, 1, 0.25)
+    end
+    tt:AddLine("Click: put it on the shopping list (materials). Right-click: search the Auction House" ..
+        (info.kind == "E" and " (finds the formula)" or "") .. ". Shift-click: link in chat.", 0.6, 0.6, 0.6, true)
 end
 
 -- ---------------------------------------------------------------------------
@@ -174,8 +178,12 @@ local function AHOpen()
     return (AuctionHouseFrame and AuctionHouseFrame:IsShown()) or (AuctionFrame and AuctionFrame:IsShown()) or false
 end
 
-local function RunSearch(terms)
+-- terms = { text, ... }; adv (0.26.0) = the same search as { { searchString, isExact, quantity }, ... }
+local function RunSearch(terms, adv)
     local api = Auctionator and Auctionator.API and Auctionator.API.v1
+    if adv and api and api.MultiSearchAdvanced and pcall(api.MultiSearchAdvanced, "TierList", adv) then
+        return true
+    end
     if api and api.MultiSearch and pcall(api.MultiSearch, "TierList", terms) then
         return true
     end
@@ -217,6 +225,28 @@ function Enchant.Search(name)
     end
     Enchant.pending = terms
     TL.Print("open the Auction House, then TierList searches for " .. table.concat(terms, " / ") .. ".")
+end
+
+-- Exact search for the shopping list (0.26.0): items = { { name, n = how many }, ... }
+function Enchant.SearchItems(items)
+    local terms, adv = {}, {}
+    for i, it in ipairs(items) do
+        terms[i] = it.name
+        adv[i] = { searchString = it.name, isExact = true, quantity = it.n }
+    end
+    if AHOpen() then
+        Enchant.pending = nil
+        if not RunSearch(terms, adv) then
+            TL.Print("could not search the Auction House.")
+        elseif #terms > 1 and not (Auctionator and Auctionator.API) then
+            TL.Print("searching several items at once needs Auctionator. Searched for " .. terms[1] .. ".")
+        end
+        return
+    end
+    Enchant.pending = terms
+    terms.adv = adv
+    TL.Print("open the Auction House, then TierList searches for " ..
+        (#terms == 1 and terms[1] or (#terms .. " materials")) .. ".")
 end
 
 -- Ask the client for the enchant items once, so their tooltips (and our lines below them) are complete
@@ -263,7 +293,7 @@ ev:SetScript("OnEvent", function(_, event)
         Enchant.pending = nil
         -- Auctionator builds its tabs on the same event: give it a moment
         C_Timer.After(0.5, function()
-            TL.Safe("ah search", RunSearch, terms)
+            TL.Safe("ah search", RunSearch, terms, terms.adv)
         end)
     end
 end)
